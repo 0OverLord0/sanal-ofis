@@ -1,1 +1,64 @@
-# sanal-ofis
+# Sanal Ofis
+
+Claude ajanlarının departman departman çalıştığı, 3D bir ofiste
+görselleştirildiği ve sınırlarının ekrandan ayarlandığı sistem.
+*(English below.)*
+
+- **Genel amaçlı.** Hazır departman gelmez. Kurulumda Claude size işlerinizi
+  sorar ve departmanları sizinle birlikte açar.
+- **Departman = oda.** Her departmanın görevi, çalışanları ve bir **dolabı**
+  vardır; dolaba koyduğunuz dosyaları yalnızca o departman okur. Herkesin
+  ortak kullandığı bir **arşiv** odası da vardır.
+- **Hiyerarşi.** Siz yalnızca genel şefle (Claude) konuşursunuz. Şef işi
+  departmanlara dağıtır, her çalışan şefe sabit biçimde rapor verir.
+- **Sınırlar ekrandan.** Aynı anda kaç ajan çalışacağı, limit eşikleri ve DUR
+  düğmesi ofis ekranındadır ve sistem tarafından zorla uygulanır.
+- **Üç görünüm.** 3D, izometrik (2.5D) ve tepeden.
+- **Onay listesi.** Mesaj göndermek, ödeme, rezervasyon, dosya silmek gibi
+  işler her seferinde onayınızı ister.
+
+Kurulum: [`KUR.md`](KUR.md) · Claude için rehber: [`REHBER.md`](REHBER.md) ·
+Kurallar: [`kurallar/`](kurallar/)
+
+## Klasörler
+
+| Klasör / dosya | Ne |
+|---|---|
+| `REHBER.md`, `GUIDE.en.md` | Ofisteki Claude için rehber (kurulum görüşmesi, departman açma) |
+| `kurallar/` | Kilitli kurallar: hiyerarşi, rapor biçimi, onay listesi; ekrandan değişen sınırlar |
+| `departmanlar/` | Her departman bir klasör: `departman.json` + `dolap/` |
+| `ornekler/` | Örnek departman tanımları (ofiste görünmez) |
+| `arsiv/` | Ortak dolap |
+| `raporlar/` | Departmanların çıktıları |
+| `.claude/` | Şef skill'i, departman açma skill'i, işçi ajanlar, olay kancaları |
+| `ofis/` | Ofis sunucusu, 3D ekran, kanca ve limit betikleri |
+
+## Nasıl çalışır (kısaca)
+
+Claude Code'un olay kancaları her olayı `ofis/veri/olaylar.jsonl` dosyasına
+yazar. Ofis sunucusu bu dosyayı, departman tanımlarını ve limit bilgisini okuyup
+tarayıcıya canlı gönderir. Yeni ajan başlatma isteği aynı kancada sınırlara göre
+denetlenir; sınır doluysa ya da DUR basılıysa istek reddedilir. Ofis yalnızca bu
+bilgisayardan açılır (127.0.0.1) ve limit harcamaz.
+
+---
+
+# Virtual Office (English)
+
+A system where Claude agents work in departments, are visualized in a 3D office,
+and have their limits set from the screen.
+
+- **General purpose:** no departments out of the box; during setup Claude asks
+  about your work and creates departments with you.
+- **Department = room**, with a job, workers and a **cabinet** (`dolap/`) only that
+  department reads; plus a shared **archive** room.
+- **Hierarchy:** you talk only to the main Claude (the chief), who delegates to
+  departments; every worker reports back in a fixed format.
+- **Limits on screen:** max concurrent agents, usage thresholds and a STOP button,
+  enforced by a hook.
+- **Three views:** 3D, isometric (2.5D), top-down.
+- **Approval list:** sending messages, paying, booking, deleting files etc. always
+  ask first.
+
+Setup: `KUR.md` (Turkish, English summary at the end). Guide for Claude:
+`GUIDE.en.md`. Requirements: macOS, Node 20+, Claude Code with a Pro/Max plan.

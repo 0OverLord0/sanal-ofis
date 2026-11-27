@@ -1,0 +1,12 @@
+{
+  "ad": "Vize Takip",
+  "gorev": "Dolaptaki müşteri listesinde vizesi 60 gün içinde bitecek müşterileri bulur, bitiş tarihine göre sıralar ve her biri için kısa bir hatırlatma mesajı taslağı yazar. Mesaj göndermez.",
+  "model": "haiku",
+  "efor": "low",
+  "calisanSayisi": 1,
+  "araclar": ["Read", "Write", "Glob", "Grep"],
+  "calisma": { "tur": "gunluk", "saat": "09:00", "gorev": "Vizesi 60 gün içinde bitecek müşterileri listele ve hatırlatma taslaklarını hazırla." },
+  "dolapAciklamasi": "Müşteri listesi (CSV ya da Excel): ad, ülke, vize türü, bitiş tarihi. Pasaport numarası koymayın.",
+  "raporBicimi": "Tablo: müşteri | ülke | bitiş tarihi | kalan gün. Altında her müşteri için 2-3 cümlelik mesaj taslağı.",
+  "gorunum": { "renk": "#3ddc84", "esyalar": ["tahta", "kahve"] }
+}

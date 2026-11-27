@@ -1,0 +1,12 @@
+{
+  "ad": "Otel Araştırma",
+  "gorev": "Seçilen bölge, tarih ve bütçe için otel araştırır. Konum, puan, fiyat ve iptal koşullarına göre karşılaştırır; ailelere ve iş gezilerine uygun olanları ayırır. Rezervasyon yapmaz.",
+  "model": "sonnet",
+  "efor": "medium",
+  "calisanSayisi": 1,
+  "araclar": ["Read", "Write", "Glob", "WebSearch", "WebFetch"],
+  "calisma": { "tur": "istenince" },
+  "dolapAciklamasi": "Daha önce çalışılan oteller, anlaşmalı fiyatlar.",
+  "raporBicimi": "Tablo: otel | semt | puan | gecelik fiyat | iptal koşulu | kaynak. Altında öneri ve kısa gerekçe.",
+  "gorunum": { "renk": "#e0647a", "esyalar": ["kanepe", "bitki"] }
+}

@@ -1,0 +1,317 @@
+// Ofisin ortak parçası: dosya yolları, ayarlar, departmanlar, limit ve olaylar.
+// Sunucu, kanca, limit okuyucu ve departman üretici bu dosyayı kullanır.
+// Dış paket yok; yalnızca Node.
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+
+const KOK = path.resolve(__dirname, "..");
+const YOL = {
+  kok: KOK,
+  ayarlar: path.join(KOK, "kurallar", "ayarlar.json"),
+  departmanlar: path.join(KOK, "departmanlar"),
+  arsiv: path.join(KOK, "arsiv"),
+  raporlar: path.join(KOK, "raporlar"),
+  ajanlar: path.join(KOK, ".claude", "agents"),
+  veri: path.join(KOK, "ofis", "veri"),
+  olaylar: path.join(KOK, "ofis", "veri", "olaylar.jsonl"),
+  limit: path.join(KOK, "ofis", "veri", "limit.json"),
+  mesajlar: path.join(KOK, "ofis", "veri", "ekran-mesajlari.jsonl"),
+};
+
+const VARSAYILAN_AYAR = {
+  limitDikkat: 70,
+  limitDur: 85,
+  ayniAndaEnFazla: 2,
+  durduruldu: false,
+  varsayilanModel: "haiku",
+  gorunum: "izometrik",
+};
+
+const GENEL_AJANLAR = ["isci-haiku", "isci-haiku-dikkatli", "isci-sonnet", "ara-sef"];
+const ESYALAR = ["bitki", "tahta", "kanepe", "harita", "ekran", "kahve"];
+const MODELLER = ["haiku", "sonnet"];
+const EFORLAR = ["low", "medium", "high"];
+const AJAN_ARACLARI = ["Agent", "Task"]; // eski ve yeni ad
+
+function jsonOku(dosya, yedek) {
+  try {
+    return JSON.parse(fs.readFileSync(dosya, "utf-8"));
+  } catch {
+    return yedek;
+  }
+}
+
+function veriKlasoru() {
+  fs.mkdirSync(YOL.veri, { recursive: true });
+}
+
+// ---------- Ayarlar ----------
+
+function ayarlariOku() {
+  return { ...VARSAYILAN_AYAR, ...jsonOku(YOL.ayarlar, {}) };
+}
+
+// Ekrandan gelen ayarı denetler; hatalı alanı reddeder.
+function ayarDenetle(gelen) {
+  const a = ayarlariOku();
+  const hatalar = [];
+  const sayi = (ad, min, max) => {
+    if (gelen[ad] === undefined) return;
+    const v = Number(gelen[ad]);
+    if (!Number.isInteger(v) || v < min || v > max) hatalar.push(`${ad} ${min}-${max} arası tam sayı olmalı`);
+    else a[ad] = v;
+  };
+  sayi("limitDikkat", 10, 99);
+  sayi("limitDur", 10, 100);
+  sayi("ayniAndaEnFazla", 1, 10);
+  if (gelen.durduruldu !== undefined) a.durduruldu = !!gelen.durduruldu;
+  if (gelen.varsayilanModel !== undefined) {
+    if (MODELLER.includes(gelen.varsayilanModel)) a.varsayilanModel = gelen.varsayilanModel;
+    else hatalar.push("varsayilanModel haiku ya da sonnet olmalı");
+  }
+  if (gelen.gorunum !== undefined) {
+    if (["3d", "izometrik", "tepeden"].includes(gelen.gorunum)) a.gorunum = gelen.gorunum;
+    else hatalar.push("gorunum 3d, izometrik ya da tepeden olmalı");
+  }
+  if (a.limitDikkat >= a.limitDur) hatalar.push("dikkat eşiği dur eşiğinden küçük olmalı");
+  return { ayar: a, hatalar };
+}
+
+function ayarlariYaz(a) {
+  fs.writeFileSync(YOL.ayarlar, JSON.stringify(a, null, 2) + "\n");
+}
+
+// ---------- Departmanlar ----------
+
+function departmanDenetle(id, d) {
+  const h = [];
+  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(id)) h.push("klasör adı küçük harf, rakam ve tire olmalı (Türkçe harf ve boşluk yok)");
+  if (!d || typeof d !== "object") return ["departman.json okunamadı ya da geçersiz JSON"];
+  if (!d.ad || typeof d.ad !== "string") h.push("ad eksik");
+  if (!d.gorev || typeof d.gorev !== "string" || d.gorev.length < 20) h.push("gorev eksik ya da çok kısa");
+  if (!MODELLER.includes(d.model)) h.push("model haiku ya da sonnet olmalı");
+  if (d.efor !== undefined && !EFORLAR.includes(d.efor)) h.push("efor low, medium ya da high olmalı");
+  if (!Number.isInteger(d.calisanSayisi) || d.calisanSayisi < 1 || d.calisanSayisi > 6) h.push("calisanSayisi 1-6 arası olmalı");
+  if (d.araclar !== undefined) {
+    if (!Array.isArray(d.araclar)) h.push("araclar liste olmalı");
+    else if (d.araclar.some((x) => AJAN_ARACLARI.includes(x))) h.push("araclar içinde Agent/Task olamaz (departman ajan başlatamaz)");
+  }
+  const c = d.calisma || {};
+  if (!["istenince", "gunluk"].includes(c.tur)) h.push("calisma.tur istenince ya da gunluk olmalı");
+  if (c.tur === "gunluk") {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.saat || "")) h.push("calisma.saat SS:DD olmalı (ör. 09:00)");
+    if (!c.gorev) h.push("günlük çalışmada calisma.gorev gerekli");
+  }
+  if (!d.raporBicimi) h.push("raporBicimi eksik");
+  const g = d.gorunum || {};
+  if (g.renk !== undefined && !/^#[0-9a-fA-F]{6}$/.test(g.renk)) h.push("gorunum.renk #rrggbb olmalı");
+  if (g.esyalar !== undefined && (!Array.isArray(g.esyalar) || g.esyalar.some((e) => !ESYALAR.includes(e))))
+    h.push("gorunum.esyalar yalnızca: " + ESYALAR.join(", "));
+  return h;
+}
+
+function departmanlariOku() {
+  let klasorler = [];
+  try {
+    klasorler = fs.readdirSync(YOL.departmanlar, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && !e.name.startsWith("_") && !e.name.startsWith("."))
+      .map((e) => e.name)
+      .sort();
+  } catch {}
+  return klasorler.map((id) => {
+    const d = jsonOku(path.join(YOL.departmanlar, id, "departman.json"), null);
+    const hatalar = departmanDenetle(id, d);
+    return { id, ...(d || {}), hatalar, dolap: dolapListesi(path.join(YOL.departmanlar, id, "dolap")) };
+  });
+}
+
+function dolapListesi(klasor) {
+  const sonuc = [];
+  const gez = (k, on) => {
+    let ic = [];
+    try { ic = fs.readdirSync(k, { withFileTypes: true }); } catch { return; }
+    for (const e of ic) {
+      if (e.name.startsWith(".")) continue;
+      const tam = path.join(k, e.name);
+      if (e.isDirectory()) gez(tam, on + e.name + "/");
+      else {
+        let boyut = 0;
+        try { boyut = fs.statSync(tam).size; } catch {}
+        sonuc.push({ ad: on + e.name, boyut });
+      }
+      if (sonuc.length > 200) return;
+    }
+  };
+  gez(klasor, "");
+  return sonuc;
+}
+
+// ---------- Limit ----------
+
+// Durum çubuğu betiğinin yazdığı limit verisini okur.
+function limitiOku(simdi = Date.now()) {
+  let j, stat;
+  try {
+    stat = fs.statSync(YOL.limit);
+    j = JSON.parse(fs.readFileSync(YOL.limit, "utf-8"));
+  } catch {
+    return { var: false };
+  }
+  const oku = (o) => {
+    if (!o || typeof o.used_percentage !== "number") return null;
+    const reset = typeof o.resets_at === "number" ? o.resets_at : null;
+    return { yuzde: Math.round(o.used_percentage), sifirlanma: reset, gecmis: reset !== null && reset * 1000 <= simdi };
+  };
+  const rl = j.rate_limits || {};
+  return {
+    var: true,
+    yasDakika: Math.round((simdi - stat.mtimeMs) / 60000),
+    besSaat: oku(rl.five_hour),
+    hafta: oku(rl.seven_day),
+  };
+}
+
+// Limit ve ayarlara göre karar: NORMAL / DIKKAT / DUR / BILINMIYOR.
+function kararVer(limit, ayar, eskiDakika = 15) {
+  if (ayar.durduruldu) return { karar: "DUR", neden: "ekrandan DUR basıldı" };
+  if (!limit.var) return { karar: "BILINMIYOR", neden: "limit verisi yok" };
+  const gecerli = [limit.besSaat, limit.hafta].filter((v) => v && !v.gecmis).map((v) => v.yuzde);
+  if (!gecerli.length) return { karar: "BILINMIYOR", neden: "limit verisi yok ya da sıfırlanmış" };
+  const enYuksek = Math.max(...gecerli);
+  if (enYuksek >= ayar.limitDur) return { karar: "DUR", neden: `limit %${enYuksek}` };
+  if (enYuksek >= ayar.limitDikkat) return { karar: "DIKKAT", neden: `limit %${enYuksek}` };
+  if (limit.yasDakika > eskiDakika) return { karar: "DIKKAT", neden: `veri ${limit.yasDakika} dk eski` };
+  return { karar: "NORMAL", neden: `limit %${enYuksek}` };
+}
+
+// ---------- Olaylar ----------
+
+function olayYaz(olay) {
+  veriKlasoru();
+  fs.appendFileSync(YOL.olaylar, JSON.stringify(olay) + "\n");
+}
+
+// Dosyanın sonundan en fazla `bayt` kadarını okur (dosya büyüse de hızlı kalır).
+function sonOlaylar(bayt = 512 * 1024) {
+  let fd;
+  try {
+    fd = fs.openSync(YOL.olaylar, "r");
+    const boyut = fs.fstatSync(fd).size;
+    const bas = Math.max(0, boyut - bayt);
+    const tampon = Buffer.alloc(boyut - bas);
+    fs.readSync(fd, tampon, 0, tampon.length, bas);
+    let satirlar = tampon.toString("utf-8").split("\n");
+    if (bas > 0) satirlar = satirlar.slice(1);
+    return satirlar.filter(Boolean).map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
+  } catch {
+    return [];
+  } finally {
+    if (fd !== undefined) try { fs.closeSync(fd); } catch {}
+  }
+}
+
+// Olaylardan ofisin anlık durumunu çıkarır: oturumlar (şefler) ve çalışanlar.
+const UNUTMA_DK = 60; // bu kadar sessiz kalan ajan "kayıp" sayılır
+
+function durumuCikar(olaylar, simdi = Date.now()) {
+  const oturumlar = {};
+  const ajanlar = {};
+  const bekleyenDepartman = {}; // oturum → Agent çağrısından gelen sıradaki departman bilgisi
+  for (const o of olaylar) {
+    const sid = o.session_id || "bilinmiyor";
+    const ot = (oturumlar[sid] = oturumlar[sid] || { id: sid, durum: "bosta", sonIs: "", son: o.ts, cwd: o.cwd });
+    ot.son = o.ts;
+    if (o.agent_id) {
+      const a = ajanlar[o.agent_id];
+      if (a) {
+        a.son = o.ts;
+        if (o.olay === "PreToolUse") { a.sonIs = ozet(o); a.durum = "calisiyor"; if (o.arsiv) a.arsivde = o.ts; }
+        if (o.olay === "PermissionRequest" || o.olay === "Notification") a.durum = "bekliyor";
+      }
+    }
+    switch (o.olay) {
+      case "SessionStart": ot.durum = "bosta"; break;
+      case "UserPromptSubmit": ot.durum = "calisiyor"; ot.sonIs = "kullanıcının isteği üzerinde"; break;
+      case "PreToolUse":
+        if (!o.agent_id) {
+          ot.durum = "calisiyor"; ot.sonIs = ozet(o);
+          if (AJAN_ARACLARI.includes(o.tool_name)) {
+            (bekleyenDepartman[sid] = bekleyenDepartman[sid] || []).push({ departman: o.departman, tip: o.subagent_type });
+          }
+        }
+        break;
+      case "PermissionRequest": case "Notification":
+        if (!o.agent_id) ot.durum = "bekliyor";
+        break;
+      case "Stop": ot.durum = "bosta"; ot.sonIs = "işi bitirdi"; break;
+      case "SessionEnd": ot.durum = "kapandi"; break;
+      case "SubagentStart": {
+        const tip = o.agent_type || "";
+        const kuyruk = bekleyenDepartman[sid] || [];
+        const i = kuyruk.findIndex((k) => !k.tip || k.tip === tip);
+        const es = i >= 0 ? kuyruk.splice(i, 1)[0] : null;
+        let departman = tip.startsWith("dep-") ? tip.slice(4) : (es && es.departman) || "genel";
+        ajanlar[o.agent_id] = { id: o.agent_id, oturum: sid, tip, departman, durum: "calisiyor", sonIs: "göreve başladı", basladi: o.ts, son: o.ts };
+        break;
+      }
+      case "SubagentStop": {
+        const a = ajanlar[o.agent_id];
+        if (a) { a.durum = o.basarisiz ? "basarisiz" : "bitti"; a.bitti = o.ts; a.sonIs = o.rapor ? o.rapor : "işi bitirdi"; }
+        break;
+      }
+    }
+  }
+  // Çok uzun süre ses vermeyen ajanı çalışıyor sayma.
+  for (const a of Object.values(ajanlar)) {
+    if ((a.durum === "calisiyor" || a.durum === "bekliyor") && simdi - a.son > UNUTMA_DK * 60000) a.durum = "kayip";
+  }
+  return { oturumlar: Object.values(oturumlar), ajanlar: Object.values(ajanlar) };
+}
+
+function aktifAjanSayisi(simdi = Date.now()) {
+  return durumuCikar(sonOlaylar(), simdi).ajanlar.filter((a) => a.durum === "calisiyor" || a.durum === "bekliyor").length;
+}
+
+function ozet(o) {
+  const t = o.tool_name || "";
+  const g = o.girdi || "";
+  const ad = {
+    Read: "okuyor", Write: "yazıyor", Edit: "düzenliyor", Glob: "dosya arıyor", Grep: "içerik arıyor",
+    WebSearch: "internette arıyor", WebFetch: "sayfa okuyor", Bash: "komut çalıştırıyor",
+    Agent: "görev veriyor", Task: "görev veriyor",
+  }[t] || t;
+  return g ? `${ad}: ${g}` : ad;
+}
+
+// ---------- Ekran mesajları (ekran → şef) ----------
+
+function ekranMesajiYaz(tur, metin) {
+  veriKlasoru();
+  fs.appendFileSync(YOL.mesajlar, JSON.stringify({ ts: Date.now(), tur, metin: String(metin || "").slice(0, 2000) }) + "\n");
+}
+
+// Okunmamış mesajları döndürür ve okundu işaretler.
+function ekranMesajlariniAl() {
+  const imlec = path.join(YOL.veri, "ekran-mesajlari.okundu");
+  let son = 0;
+  try { son = Number(fs.readFileSync(imlec, "utf-8")) || 0; } catch {}
+  let satirlar = [];
+  try { satirlar = fs.readFileSync(YOL.mesajlar, "utf-8").split("\n").filter(Boolean); } catch { return []; }
+  const yeni = satirlar.map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter((m) => m && m.ts > son);
+  if (yeni.length) {
+    veriKlasoru();
+    fs.writeFileSync(imlec, String(Math.max(...yeni.map((m) => m.ts))));
+  }
+  return yeni;
+}
+
+module.exports = {
+  YOL, GENEL_AJANLAR, ESYALAR, AJAN_ARACLARI,
+  jsonOku, ayarlariOku, ayarDenetle, ayarlariYaz,
+  departmanlariOku, departmanDenetle, dolapListesi,
+  limitiOku, kararVer,
+  olayYaz, sonOlaylar, durumuCikar, aktifAjanSayisi,
+  ekranMesajiYaz, ekranMesajlariniAl,
+};

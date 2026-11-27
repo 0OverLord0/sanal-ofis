@@ -1,0 +1,13 @@
+{
+  "name": "sanal-ofis",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Departmanlı 3D sanal ofis: Claude Code ajanları için orkestrasyon ve görselleştirme",
+  "scripts": {
+    "kur": "npm --prefix ofis/ui install && npm --prefix ofis/ui run build",
+    "start": "node ofis/sunucu.js --ac",
+    "departman": "node ofis/departman-uret.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

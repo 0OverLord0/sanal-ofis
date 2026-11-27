@@ -1,0 +1,23 @@
+# Kurulumda üretilenler
+node_modules/
+ofis/ui/dist/
+
+# Kullanıcının kendi verisi: GitHub'a gitmez, güncellemede çakışmaz
+ofis/veri/*
+!ofis/veri/.gitkeep
+departmanlar/*
+!departmanlar/_sablon/
+departmanlar/_sablon/dolap/*
+!departmanlar/_sablon/dolap/.gitkeep
+.claude/agents/dep-*.md
+.claude/settings.local.json
+arsiv/*
+!arsiv/.gitkeep
+raporlar/*
+!raporlar/.gitkeep
+
+.DS_Store
+
+# Ekrandan değişen sınırlar ve şefin durum dosyası da kullanıcıya ait
+kurallar/ayarlar.json
+DURUM.md

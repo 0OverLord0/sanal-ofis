@@ -1,0 +1,109 @@
+:root {
+  --zemin: #11141b;
+  --panel: #181c25ee;
+  --cizgi: #2a3040;
+  --yazi: #e6e9f0;
+  --soluk: #8a93a6;
+  --vurgu: #4f8cff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--yazi);
+  background: var(--zemin);
+}
+* { box-sizing: border-box; }
+html, body, #kok { margin: 0; height: 100%; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+code { background: #0c0f15; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+.ekran { position: relative; height: 100%; }
+.tuval { position: absolute !important; inset: 0; }
+.yukleniyor { display: grid; place-items: center; height: 100%; color: var(--soluk); }
+
+.ust-serit {
+  position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 14px; align-items: center;
+  flex-wrap: wrap; padding: 8px 12px; background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px;
+  backdrop-filter: blur(6px); pointer-events: auto; font-size: 13px;
+}
+.baslik { font-weight: 700; letter-spacing: 0.3px; }
+.karar { color: #111; font-weight: 700; padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+.cubuk { display: flex; align-items: center; gap: 6px; }
+.cubuk span { color: var(--soluk); }
+.cubuk-zemin { position: relative; width: 110px; height: 8px; background: #0c0f15; border-radius: 4px; overflow: hidden; }
+.cubuk-dolu { height: 100%; transition: width 0.4s; }
+.cubuk-esik { position: absolute; top: 0; bottom: 0; width: 1px; background: #f5c54299; }
+.cubuk-esik.dur { background: #ff5a5a; }
+.sayac b { font-size: 15px; }
+.kopuk { color: #ff8a8a; }
+.gorunum-sec { margin-left: auto; display: flex; border: 1px solid var(--cizgi); border-radius: 8px; overflow: hidden; }
+.gorunum-sec button { background: none; border: 0; padding: 5px 12px; }
+.gorunum-sec button.secili { background: var(--vurgu); color: white; }
+
+.bos-ofis {
+  position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: 460px; text-align: center;
+  background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; padding: 12px 16px;
+  display: flex; flex-direction: column; gap: 4px; font-size: 14px;
+}
+.bos-ofis span { color: var(--soluk); }
+
+.yan-panel {
+  position: absolute; top: 70px; right: 12px; bottom: 12px; width: 330px; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; backdrop-filter: blur(6px);
+}
+.yan-panel.kapali { width: 0; border: 0; background: none; }
+.panel-dugme {
+  position: absolute; left: -30px; top: 8px; width: 26px; height: 34px; background: var(--panel);
+  border: 1px solid var(--cizgi); border-radius: 8px 0 0 8px; font-size: 18px;
+}
+.sekmeler { display: flex; border-bottom: 1px solid var(--cizgi); }
+.sekmeler button { flex: 1; background: none; border: 0; padding: 10px 0; color: var(--soluk); }
+.sekmeler button.secili { color: var(--yazi); box-shadow: inset 0 -2px var(--vurgu); }
+.panel-ic { padding: 14px; overflow-y: auto; font-size: 13.5px; line-height: 1.45; }
+.panel-ic h3 { margin: 0 0 8px; border-left: 4px solid var(--vurgu); padding-left: 8px; }
+.panel-ic h4 { margin: 14px 0 4px; color: var(--soluk); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+.ipucu { color: var(--soluk); font-size: 12px; margin: 4px 0 10px; }
+
+.dur-dugme { width: 100%; padding: 14px; font-size: 18px; font-weight: 800; border: 0; border-radius: 10px; background: #ff5a5a; color: #111; }
+.dur-dugme.basili { background: #3ddc84; }
+.kaydirici { margin: 14px 0 6px; }
+.kaydirici-ust { display: flex; justify-content: space-between; }
+.kaydirici input { width: 100%; accent-color: var(--vurgu); }
+.kaydet { width: 100%; padding: 9px; border: 0; border-radius: 8px; background: var(--vurgu); color: white; font-weight: 600; }
+.kaydet:disabled { opacity: 0.4; cursor: default; }
+.not-kutu { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
+.not-kutu textarea { background: #0c0f15; color: var(--yazi); border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px; font: inherit; resize: vertical; }
+.not-kutu button { align-self: flex-end; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--cizgi); background: none; }
+.mesaj { color: #9fe8c0; }
+
+.oda-liste, .dosyalar, .calisanlar, .akis { list-style: none; padding: 0; margin: 0; }
+.oda-liste li { padding: 7px 4px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 6px; }
+.oda-liste li:hover { background: #ffffff0d; }
+.nokta { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dosyalar li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #ffffff0a; }
+.dosyalar small { color: var(--soluk); }
+.calisanlar li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; }
+.calisanlar .nokta { margin-top: 5px; }
+.calisanlar small, .akis small { color: var(--soluk); }
+.akis li { padding: 5px 0; border-bottom: 1px solid #ffffff0a; font-size: 12.5px; }
+.akis li small { margin-right: 6px; }
+.akis li.red { color: #ff9a9a; }
+.bilgi { display: grid; grid-template-columns: 70px 1fr; gap: 2px 8px; margin: 8px 0; }
+.bilgi dt { color: var(--soluk); }
+.bilgi dd { margin: 0; }
+.hata-kutu { background: #ff5a5a22; border: 1px solid #ff5a5a66; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.hata-kutu ul { margin: 4px 0; padding-left: 18px; }
+
+.oda-etiket {
+  white-space: nowrap; background: #11141bdd; border: 1px solid; border-radius: 6px; padding: 2px 8px;
+  font-size: 12px; font-weight: 600; cursor: pointer; user-select: none;
+}
+.oda-etiket.secili { background: #2a3040; }
+.uyari { color: #ff5a5a; }
+.karakter-etiket {
+  white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px;
+  background: #0c0f15cc; padding: 1px 6px; border-radius: 4px; color: var(--yazi); pointer-events: none;
+}
+.karakter-etiket.soluk { opacity: 0.5; }
+
+@media (max-width: 760px) {
+  .yan-panel { width: calc(100% - 24px); top: auto; height: 45%; }
+  .cubuk-zemin { width: 60px; }
+}

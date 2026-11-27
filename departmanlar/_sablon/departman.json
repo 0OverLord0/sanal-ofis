@@ -1,0 +1,15 @@
+{
+  "ad": "Departman adı",
+  "gorev": "Bu departman ne iş yapar? İki-üç cümle. Örnek: Verilen tarih aralığında uçak bileti fiyatlarını araştırır, günlere göre tabloya döker, en ucuz ve en uygun saatleri işaretler.",
+  "model": "haiku",
+  "efor": "medium",
+  "calisanSayisi": 1,
+  "araclar": ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"],
+  "calisma": { "tur": "istenince" },
+  "dolapAciklamasi": "Dolaba ne konacak? Örnek: müşteri listesi (Excel), tercih edilen havayolları.",
+  "raporBicimi": "Çıktının biçimi. Örnek: tarih | havayolu | saat | fiyat (TL) tablosu, altında en iyi 3 seçenek.",
+  "gorunum": {
+    "renk": "#4f8cff",
+    "esyalar": ["bitki", "tahta"]
+  }
+}

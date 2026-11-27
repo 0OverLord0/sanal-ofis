@@ -1,0 +1,39 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node \"$CLAUDE_PROJECT_DIR/ofis/durum-cubugu.js\""
+  },
+  "permissions": {
+    "deny": [
+      "Edit(./kurallar/**)",
+      "Write(./kurallar/**)",
+      "Edit(./.claude/settings.json)",
+      "Write(./.claude/settings.json)",
+      "Edit(./ofis/**)",
+      "Write(./ofis/**)",
+      "Edit(./CLAUDE.md)",
+      "Write(./CLAUDE.md)",
+      "Edit(./REHBER.md)",
+      "Write(./REHBER.md)",
+      "Edit(./GUIDE.en.md)",
+      "Write(./GUIDE.en.md)"
+    ],
+    "allow": [
+      "Bash(node .claude/skills/sef/limit.js)",
+      "Bash(node ofis/departman-uret.js)",
+      "Bash(node ofis/departman-uret.js --kontrol)",
+      "Bash(node ofis/zamanla.js)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "PreToolUse": [{ "matcher": "", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "PermissionRequest": [{ "matcher": "", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }],
+    "SubagentStop": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/ofis/kanca.js\"", "timeout": 5 }] }]
+  }
+}

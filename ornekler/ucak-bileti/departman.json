@@ -1,0 +1,12 @@
+{
+  "ad": "Uçak Biletleri",
+  "gorev": "Verilen güzergâh ve tarih aralığı için uçak bileti fiyatlarını araştırır. Sonuçları günlere göre tabloya döker, en ucuz ve en uygun saatli üç seçeneği işaretler. Rezervasyon yapmaz, yalnızca karşılaştırır ve kaynağını yazar.",
+  "model": "haiku",
+  "efor": "medium",
+  "calisanSayisi": 2,
+  "araclar": ["Read", "Write", "Glob", "WebSearch", "WebFetch"],
+  "calisma": { "tur": "istenince" },
+  "dolapAciklamasi": "Tercih edilen havayolları, bagaj kuralları, müşteri tercihleri.",
+  "raporBicimi": "Tablo: tarih | havayolu | kalkış-varış saati | aktarma | fiyat (TL) | kaynak. Altında en iyi 3 seçenek ve neden seçildiği.",
+  "gorunum": { "renk": "#4f8cff", "esyalar": ["harita", "bitki"] }
+}
