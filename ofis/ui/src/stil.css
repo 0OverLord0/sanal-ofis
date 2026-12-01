@@ -109,3 +109,4 @@ code { background: #0c0f15; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .yan-panel { width: calc(100% - 24px); top: auto; height: 45%; }
   .cubuk-zemin { width: 60px; }
 }
+.karakter-etiket.tepki { background: #ffd34d; color: #1b1b1f; font-weight: 700; font-size: 12px; }

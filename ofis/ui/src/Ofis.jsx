@@ -35,10 +35,10 @@ export default function Ofis({ durum, gorunum, secili, sec, gece }) {
       ))}
       <Dinlenme oda={plan.dinlenme} gece={gece} />
 
-      <Karakter {...sef} buyuk />
+      <Karakter {...sef} buyuk sinir={Math.max(genislik, derinlik) / 2 + 2} />
       {kisiler.map((k) => (
         <group key={k.id}>
-          <Karakter {...k} />
+          <Karakter {...k} sinir={Math.max(genislik, derinlik) / 2 + 2} />
           {k.baglanti && (
             <Line
               points={[[sef.hedef[0], 1.3, sef.hedef[2]], [k.hedef[0], 1.3, k.hedef[2]]]}

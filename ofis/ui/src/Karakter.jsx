@@ -1,5 +1,5 @@
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { DURUM_RENK } from "./renkler.js";
@@ -34,7 +34,44 @@ export function gorunusUret(kimlik, gomlek) {
 const KALCA = 0.66; // kalça ekseni yüksekliği (ayakta)
 const OTURMA = 0.48; // kalça yüksekliği (oturunca)
 
-export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus, durum, etiket, buyuk, soluk }) {
+// Tutup fırlatma: karaktere basılı tutup sürükle, bırakınca hızıyla uçar,
+// yere düşüp seker, biraz yatar, sonra kalkıp yerine yürür.
+const TUT_Y = 1.6; // tutulan karakterin yerden yüksekliği
+const YERCEKIMI = 22;
+
+export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus, durum, etiket, buyuk, soluk, sinir = 30 }) {
+  const { controls, gl } = useThree();
+  const fiz = useRef({ mod: "normal", hiz: new THREE.Vector3(), son: new THREE.Vector3(), yatBitis: 0, donus: 0 });
+  const [anlik, setAnlik] = useState(null); // etikette kısa tepki: "Bırak beni!", "Ay!"
+  const duzlem = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), -TUT_Y), []);
+  const kesisme = useMemo(() => new THREE.Vector3(), []);
+
+  const birak = () => {
+    const f = fiz.current;
+    if (f.mod !== "tut") return;
+    f.mod = "uc";
+    f.hiz.clampLength(0, 25);
+    f.hiz.y = Math.max(f.hiz.y, 3 + f.hiz.length() * 0.25);
+    if (controls) controls.enabled = true;
+    gl.domElement.style.cursor = "";
+    setAnlik("Wooo!");
+  };
+  useEffect(() => {
+    window.addEventListener("pointerup", birak);
+    return () => window.removeEventListener("pointerup", birak);
+  });
+
+  const tut = (e) => {
+    e.stopPropagation();
+    const f = fiz.current;
+    f.mod = "tut";
+    f.hiz.set(0, 0, 0);
+    f.son.copy(kok.current.position);
+    if (controls) controls.enabled = false;
+    gl.domElement.style.cursor = "grabbing";
+    setAnlik("Bırak beni!");
+  };
+
   const kok = useRef();
   const govde = useRef();
   const solB = useRef(), sagB = useRef(), solK = useRef(), sagK = useRef();
@@ -54,6 +91,58 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
     hedefV.set(hedef[0], 0, hedef[2]);
     if (ilk.current) { k.position.copy(hedefV); k.rotation.y = yon; ilk.current = false; }
     const t = st.clock.elapsedTime + g.faz;
+    const f = fiz.current;
+
+    if (f.mod === "tut") {
+      st.raycaster.setFromCamera(st.pointer, st.camera);
+      if (st.raycaster.ray.intersectPlane(duzlem, kesisme)) {
+        f.son.copy(k.position);
+        k.position.set(kesisme.x, TUT_Y - 1.1, kesisme.z);
+        // hızı yumuşatarak izle (bırakınca bu hızla uçar)
+        const anlikHiz = k.position.clone().sub(f.son).divideScalar(Math.max(dt, 0.008));
+        f.hiz.lerp(anlikHiz, 0.35);
+      }
+      k.rotation.x = Math.sin(t * 7) * 0.15;
+      k.rotation.z = Math.sin(t * 5) * 0.12;
+      cirpin(t, govde, solB, sagB, solK, sagK, dt);
+      return;
+    }
+    if (f.mod === "uc") {
+      f.hiz.y -= YERCEKIMI * dt;
+      k.position.addScaledVector(f.hiz, dt);
+      f.donus += dt * (4 + f.hiz.length() * 0.4);
+      k.rotation.x = f.donus;
+      // odanın dışına uçmasın: kenardan sek
+      for (const ek of ["x", "z"]) {
+        if (Math.abs(k.position[ek]) > sinir) { k.position[ek] = Math.sign(k.position[ek]) * sinir; f.hiz[ek] *= -0.5; }
+      }
+      if (k.position.y <= 0 && f.hiz.y < 0) {
+        k.position.y = 0;
+        f.hiz.y *= -0.38;
+        f.hiz.x *= 0.55; f.hiz.z *= 0.55;
+        if (Math.abs(f.hiz.y) < 1.4) {
+          f.mod = "yat";
+          f.yatBitis = st.clock.elapsedTime + 1.6;
+          f.donus = 0;
+          setAnlik("Ay!");
+        }
+      }
+      cirpin(t, govde, solB, sagB, solK, sagK, dt);
+      return;
+    }
+    if (f.mod === "yat") {
+      k.rotation.x += (-Math.PI / 2 - k.rotation.x) * Math.min(1, dt * 10);
+      k.position.y = 0.15;
+      if (st.clock.elapsedTime > f.yatBitis) { f.mod = "kalk"; setAnlik(null); }
+      return;
+    }
+    if (f.mod === "kalk") {
+      k.rotation.x += (0 - k.rotation.x) * Math.min(1, dt * 6);
+      k.rotation.z += (0 - k.rotation.z) * Math.min(1, dt * 6);
+      k.position.y += (0 - k.position.y) * Math.min(1, dt * 6);
+      if (Math.abs(k.rotation.x) < 0.02) { k.rotation.x = 0; k.rotation.z = 0; k.position.y = 0; f.mod = "normal"; }
+      return;
+    }
     const fark = hedefV.clone().sub(k.position);
     fark.y = 0;
     const mesafe = fark.length();
@@ -129,8 +218,16 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
   });
 
   const M = ({ renk }) => <meshStandardMaterial color={renk} transparent={opak < 1} opacity={opak} />;
+  const gosterilen = anlik || etiket;
   return (
-    <group ref={kok} scale={olcek}>
+    <group
+      ref={kok}
+      scale={olcek}
+      onPointerDown={tut}
+      onPointerOver={(e) => { e.stopPropagation(); if (fiz.current.mod !== "tut") gl.domElement.style.cursor = "grab"; }}
+      onPointerOut={() => { if (fiz.current.mod !== "tut") gl.domElement.style.cursor = ""; }}
+      onClick={(e) => e.stopPropagation()}
+    >
       {/* Bacaklar ve gövde kalça ekseninden döner */}
       <group ref={govde} position={[0, KALCA, 0]}>
         <group ref={solB} position={[-0.11, 0, 0]}>
@@ -170,9 +267,9 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
         <boxGeometry args={[0.16, 0.16, 0.16]} />
         <meshStandardMaterial ref={isik} color={isikRengi} emissive={isikRengi} emissiveIntensity={1} />
       </mesh>
-      {etiket && (
+      {gosterilen && (
         <Html position={[0, 2.35, 0]} center zIndexRange={[20, 10]}>
-          <div className={"karakter-etiket" + (soluk ? " soluk" : "")} title={etiket}>{etiket}</div>
+          <div className={"karakter-etiket" + (soluk ? " soluk" : "") + (anlik ? " tepki" : "")} title={gosterilen}>{gosterilen}</div>
         </Html>
       )}
     </group>
@@ -183,4 +280,15 @@ function donmeyeYaklas(nesne, hedefAci, oran) {
   let d = hedefAci - nesne.rotation.y;
   d = Math.atan2(Math.sin(d), Math.cos(d));
   nesne.rotation.y += d * Math.min(1, oran);
+}
+
+// Havadayken kollar ve bacaklar çırpınır.
+function cirpin(t, govde, solB, sagB, solK, sagK, dt) {
+  const y = (o, v) => o + (v - o) * Math.min(1, dt * 16);
+  govde.current.position.y = y(govde.current.position.y, KALCA);
+  govde.current.rotation.x = y(govde.current.rotation.x, 0);
+  solB.current.rotation.x = y(solB.current.rotation.x, Math.sin(t * 16) * 0.7);
+  sagB.current.rotation.x = y(sagB.current.rotation.x, -Math.sin(t * 16) * 0.7);
+  solK.current.rotation.x = y(solK.current.rotation.x, -Math.PI + Math.sin(t * 13) * 0.6);
+  sagK.current.rotation.x = y(sagK.current.rotation.x, -Math.PI - Math.sin(t * 13) * 0.6);
 }

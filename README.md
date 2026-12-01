@@ -17,6 +17,7 @@ görselleştirildiği ve sınırlarının ekrandan ayarlandığı sistem.
 - **Canlı ofis.** Blok insan karakterler. İş gelince çalışan masasına geçip yazar,
   sizden onay beklerken elini kaldırır, arşivden dosya okurken arşive yürür.
   İş yokken dinlenme odasında pinpon oynar, kanepede oturur, kahve içer.
+  Karakterleri fareyle tutup fırlatabilirsiniz; düşer, kalkar, işine döner.
 - **Onay listesi.** Mesaj göndermek, ödeme, rezervasyon, dosya silmek gibi
   işler her seferinde onayınızı ister.
 
@@ -62,6 +63,7 @@ and have their limits set from the screen.
 - **Three views:** 3D, isometric (2.5D), top-down; day, night or by clock.
 - **Living office:** blocky people walk to their desk and type when given work, raise a
   hand when waiting for you, walk to the archive, and hang out in the lounge when idle.
+  You can grab and throw them; they land, get up and go back to work.
 - **Approval list:** sending messages, paying, booking, deleting files etc. always
   ask first.
 
