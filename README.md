@@ -24,6 +24,10 @@ görselleştirildiği ve sınırlarının ekrandan ayarlandığı sistem.
 Kurulum: [`KUR.md`](KUR.md) · Claude için rehber: [`REHBER.md`](REHBER.md) ·
 Kurallar: [`kurallar/`](kurallar/)
 
+Gereksinimler: macOS ya da Windows 10/11, Node.js 20 veya üstü, ücretli
+Claude planı (Pro ya da Max) ve Claude Code. Testler: `npm test`
+(Node'un yerleşik test çalıştırıcısı; `test/` klasörünü çalıştırır).
+
 ## Klasörler
 
 | Klasör / dosya | Ne |
@@ -68,4 +72,5 @@ and have their limits set from the screen.
   ask first.
 
 Setup: `KUR.md` (Turkish, English summary at the end). Guide for Claude:
-`GUIDE.en.md`. Requirements: macOS, Node 20+, Claude Code with a Pro/Max plan.
+`GUIDE.en.md`. Requirements: macOS or Windows 10/11, Node 20+, Claude Code with a
+Pro/Max plan. Tests: `npm test` (Node's built-in test runner on `test/`).

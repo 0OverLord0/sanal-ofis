@@ -9,6 +9,9 @@ import { DURUM_RENK } from "./renkler.js";
 // Pozlar: yuru (kendiliğinden), yaz (masada çalışıyor), bekle (masada el kaldırmış),
 // otur, pinpon, kahve, sohbet, ayakta.
 
+// Malzeme bileşeni dosya düzeyinde: her yenilemede yeniden tanımlanmaz.
+const M = ({ renk, opak }) => <meshStandardMaterial color={renk} transparent={opak < 1} opacity={opak} />;
+
 const TENLER = ["#f1c9a5", "#e0ac84", "#c68e63", "#a0694a", "#7a4e35", "#f5d7bd"];
 const SACLAR = ["#2b1d14", "#4a3020", "#8a5a2b", "#c9a15a", "#1a1a1a", "#b5462e", "#d9d2c5", "#5a3d2b"];
 const PANTOLON = ["#2c3550", "#3a3a3a", "#4a3b2f", "#28323a"];
@@ -217,7 +220,6 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
     }
   });
 
-  const M = ({ renk }) => <meshStandardMaterial color={renk} transparent={opak < 1} opacity={opak} />;
   const gosterilen = anlik || etiket;
   return (
     <group
@@ -231,34 +233,34 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
       {/* Bacaklar ve gövde kalça ekseninden döner */}
       <group ref={govde} position={[0, KALCA, 0]}>
         <group ref={solB} position={[-0.11, 0, 0]}>
-          <mesh position={[0, -0.33, 0]}><boxGeometry args={[0.2, 0.66, 0.24]} /><M renk={g.pantolon} /></mesh>
-          <mesh position={[0, -0.63, 0.04]}><boxGeometry args={[0.21, 0.07, 0.3]} /><M renk="#22252b" /></mesh>
+          <mesh position={[0, -0.33, 0]}><boxGeometry args={[0.2, 0.66, 0.24]} /><M renk={g.pantolon} opak={opak} /></mesh>
+          <mesh position={[0, -0.63, 0.04]}><boxGeometry args={[0.21, 0.07, 0.3]} /><M renk="#22252b" opak={opak} /></mesh>
         </group>
         <group ref={sagB} position={[0.11, 0, 0]}>
-          <mesh position={[0, -0.33, 0]}><boxGeometry args={[0.2, 0.66, 0.24]} /><M renk={g.pantolon} /></mesh>
-          <mesh position={[0, -0.63, 0.04]}><boxGeometry args={[0.21, 0.07, 0.3]} /><M renk="#22252b" /></mesh>
+          <mesh position={[0, -0.33, 0]}><boxGeometry args={[0.2, 0.66, 0.24]} /><M renk={g.pantolon} opak={opak} /></mesh>
+          <mesh position={[0, -0.63, 0.04]}><boxGeometry args={[0.21, 0.07, 0.3]} /><M renk="#22252b" opak={opak} /></mesh>
         </group>
         {/* Gövde */}
-        <mesh position={[0, 0.3, 0]}><boxGeometry args={[0.46, 0.6, 0.26]} /><M renk={g.gomlek} /></mesh>
+        <mesh position={[0, 0.3, 0]}><boxGeometry args={[0.46, 0.6, 0.26]} /><M renk={g.gomlek} opak={opak} /></mesh>
         {/* Kollar omuzdan döner */}
         <group ref={solK} position={[-0.31, 0.56, 0]}>
-          <mesh position={[0, -0.27, 0]}><boxGeometry args={[0.15, 0.56, 0.18]} /><M renk={g.gomlek} /></mesh>
-          <mesh position={[0, -0.58, 0]}><boxGeometry args={[0.14, 0.1, 0.16]} /><M renk={g.ten} /></mesh>
+          <mesh position={[0, -0.27, 0]}><boxGeometry args={[0.15, 0.56, 0.18]} /><M renk={g.gomlek} opak={opak} /></mesh>
+          <mesh position={[0, -0.58, 0]}><boxGeometry args={[0.14, 0.1, 0.16]} /><M renk={g.ten} opak={opak} /></mesh>
         </group>
         <group ref={sagK} position={[0.31, 0.56, 0]}>
-          <mesh position={[0, -0.27, 0]}><boxGeometry args={[0.15, 0.56, 0.18]} /><M renk={g.gomlek} /></mesh>
-          <mesh position={[0, -0.58, 0]}><boxGeometry args={[0.14, 0.1, 0.16]} /><M renk={g.ten} /></mesh>
+          <mesh position={[0, -0.27, 0]}><boxGeometry args={[0.15, 0.56, 0.18]} /><M renk={g.gomlek} opak={opak} /></mesh>
+          <mesh position={[0, -0.58, 0]}><boxGeometry args={[0.14, 0.1, 0.16]} /><M renk={g.ten} opak={opak} /></mesh>
         </group>
         {/* Kafa */}
         <group ref={kafa} position={[0, 0.62, 0]}>
-          <mesh position={[0, 0.21, 0]}><boxGeometry args={[0.4, 0.4, 0.38]} /><M renk={g.ten} /></mesh>
+          <mesh position={[0, 0.21, 0]}><boxGeometry args={[0.4, 0.4, 0.38]} /><M renk={g.ten} opak={opak} /></mesh>
           {/* gözler (önü +z) */}
-          <mesh position={[-0.09, 0.24, 0.195]}><boxGeometry args={[0.06, 0.07, 0.01]} /><M renk="#1b1b1f" /></mesh>
-          <mesh position={[0.09, 0.24, 0.195]}><boxGeometry args={[0.06, 0.07, 0.01]} /><M renk="#1b1b1f" /></mesh>
+          <mesh position={[-0.09, 0.24, 0.195]}><boxGeometry args={[0.06, 0.07, 0.01]} /><M renk="#1b1b1f" opak={opak} /></mesh>
+          <mesh position={[0.09, 0.24, 0.195]}><boxGeometry args={[0.06, 0.07, 0.01]} /><M renk="#1b1b1f" opak={opak} /></mesh>
           {/* saç */}
-          {g.sacTipi !== 2 && <mesh position={[0, 0.43, -0.01]}><boxGeometry args={[0.43, 0.08, 0.41]} /><M renk={g.sac} /></mesh>}
-          {g.sacTipi !== 2 && <mesh position={[0, 0.27, -0.17]}><boxGeometry args={[0.43, g.sacTipi === 1 ? 0.5 : 0.3, 0.08]} /><M renk={g.sac} /></mesh>}
-          {g.sacTipi === 2 && <mesh position={[0, 0.415, 0]}><boxGeometry args={[0.41, 0.03, 0.39]} /><M renk={g.sac} /></mesh>}
+          {g.sacTipi !== 2 && <mesh position={[0, 0.43, -0.01]}><boxGeometry args={[0.43, 0.08, 0.41]} /><M renk={g.sac} opak={opak} /></mesh>}
+          {g.sacTipi !== 2 && <mesh position={[0, 0.27, -0.17]}><boxGeometry args={[0.43, g.sacTipi === 1 ? 0.5 : 0.3, 0.08]} /><M renk={g.sac} opak={opak} /></mesh>}
+          {g.sacTipi === 2 && <mesh position={[0, 0.415, 0]}><boxGeometry args={[0.41, 0.03, 0.39]} /><M renk={g.sac} opak={opak} /></mesh>}
         </group>
       </group>
 

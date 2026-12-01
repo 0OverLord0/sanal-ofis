@@ -74,10 +74,10 @@ regenerate, pilot again.
 
 | Symptom | Action |
 |---|---|
-| Office screen won't open | Follow "Ofisi başlat" in `KUR.md`. |
+| Office screen won't open | Follow `KUR.md` step 6 (Open the office). |
 | Agent start refused | Limit reached or STOP pressed. Tell the user to check the screen. |
 | Limit "BILINMIYOR" | Status line hasn't written data yet. Have the user send one normal message, read again; act as DIKKAT. |
-| No characters | Hooks not installed: `KUR.md` step 4. |
+| No characters | Hooks not installed: `KUR.md` step 5 (trust the folder, hooks). |
 | Department missing | `node ofis/departman-uret.js` probably failed; read its output. |
 
 ## 6. How to talk to the user

@@ -50,6 +50,12 @@ function gonder(res, kod, govde, tip = "application/json; charset=utf-8") {
   res.end(typeof govde === "string" || Buffer.isBuffer(govde) ? govde : JSON.stringify(govde));
 }
 
+// Yalnızca bu sunucunun adresleri kabul edilir: DNS yeniden bağlama ve başka sitelerden erişimi keser.
+function hostIzinli(req) {
+  const h = String(req.headers.host || "").toLowerCase();
+  return h === `${HOST}:${PORT}` || h === `localhost:${PORT}`;
+}
+
 // Başka bir sitenin tarayıcı üzerinden ayar değiştirmesini engeller.
 function guvenliIstek(req) {
   const origin = req.headers.origin;
@@ -58,11 +64,39 @@ function guvenliIstek(req) {
   return (req.headers["content-type"] || "").startsWith("application/json");
 }
 
+const GOVDE_SINIRI = 1e5;
 function govdeOku(req) {
   return new Promise((ok, hata) => {
-    let s = "";
-    req.on("data", (p) => { s += p; if (s.length > 1e5) { hata(new Error("çok büyük")); req.destroy(); } });
-    req.on("end", () => { try { ok(JSON.parse(s || "{}")); } catch (e) { hata(e); } });
+    const parcalar = [];
+    let boyut = 0;
+    let bitti = false;
+    // Yanıt ya da hata yalnızca bir kez verilir; fazla veri sessizce atılır.
+    const bitir = (f, v) => { if (!bitti) { bitti = true; f(v); } };
+    req.on("data", (p) => {
+      if (bitti) return;
+      boyut += p.length;
+      if (boyut > GOVDE_SINIRI) {
+        parcalar.length = 0;
+        const e = new Error("çok büyük");
+        e.kod = 413;
+        bitir(hata, e);
+        return;
+      }
+      parcalar.push(p);
+    });
+    req.on("end", () => {
+      if (bitti) return;
+      const metin = Buffer.concat(parcalar).toString("utf-8");
+      let v;
+      try { v = JSON.parse(metin || "{}"); } catch (e) { e.kod = 400; return bitir(hata, e); }
+      if (!v || typeof v !== "object" || Array.isArray(v)) {
+        const e = new Error("gövde JSON nesnesi olmalı");
+        e.kod = 400;
+        return bitir(hata, e);
+      }
+      bitir(ok, v);
+    });
+    req.on("error", (e) => bitir(hata, e));
   });
 }
 
@@ -70,7 +104,9 @@ const dinleyenler = new Set();
 function yayinla() {
   if (!dinleyenler.size) return;
   const veri = "data: " + JSON.stringify(durum()) + "\n\n";
-  for (const res of dinleyenler) res.write(veri);
+  for (const res of dinleyenler) {
+    try { res.write(veri); } catch { dinleyenler.delete(res); }
+  }
 }
 
 // Dosyalar değişince ekranı güncelle (izleme + yedek olarak 2 sn'de bir).
@@ -81,60 +117,94 @@ function degisti() {
 }
 fs.mkdirSync(c.YOL.veri, { recursive: true });
 for (const k of [c.YOL.veri, c.YOL.departmanlar, c.YOL.arsiv, path.dirname(c.YOL.ayarlar)]) {
-  try { fs.watch(k, { recursive: true }, degisti); } catch { try { fs.watch(k, degisti); } catch {} }
+  // İzlenen klasör silinirse 'error' olayı süreci düşürmesin; 2 sn'lik yedek yayın sürer.
+  try { fs.watch(k, { recursive: true }, degisti).on("error", () => {}); } catch { try { fs.watch(k, degisti).on("error", () => {}); } catch {} }
 }
 setInterval(yayinla, 2000);
 
-const sunucu = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${HOST}`);
+// Bir isteği işler. Her hata çağıranda (sunucu katmanında) yakalanır.
+async function isle(req, res) {
+  if (!hostIzinli(req)) return gonder(res, 403, { hata: "izin yok" });
+
+  let url;
   try {
-    if (url.pathname === "/api/durum") return gonder(res, 200, durum());
-
-    if (url.pathname === "/api/akis") {
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
-      res.write("data: " + JSON.stringify(durum()) + "\n\n");
-      dinleyenler.add(res);
-      req.on("close", () => dinleyenler.delete(res));
-      return;
-    }
-
-    if (req.method === "POST") {
-      if (!guvenliIstek(req)) return gonder(res, 403, { hata: "izin yok" });
-      const g = await govdeOku(req);
-
-      if (url.pathname === "/api/ayarlar") {
-        const { ayar, hatalar } = c.ayarDenetle(g);
-        if (hatalar.length) return gonder(res, 400, { hatalar });
-        const eski = c.ayarlariOku();
-        c.ayarlariYaz(ayar);
-        const degisen = Object.keys(ayar).filter((k) => k !== "gorunum" && ayar[k] !== eski[k]);
-        if (degisen.includes("durduruldu")) c.ekranMesajiYaz(ayar.durduruldu ? "dur" : "devam", "");
-        const sinir = degisen.filter((k) => k !== "durduruldu");
-        if (sinir.length) c.ekranMesajiYaz("ayar", sinir.map((k) => `${k}=${ayar[k]}`).join(", "));
-        degisti();
-        return gonder(res, 200, { ayar });
-      }
-
-      if (url.pathname === "/api/not") {
-        const metin = String(g.metin || "").trim();
-        if (!metin) return gonder(res, 400, { hata: "boş not" });
-        c.ekranMesajiYaz("not", metin);
-        return gonder(res, 200, { tamam: true });
-      }
-      return gonder(res, 404, { hata: "yok" });
-    }
-
-    // Ekran dosyaları
-    let dosya = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
-    if (!dosya.startsWith(DIST)) return gonder(res, 403, "izin yok", "text/plain");
-    if (!fs.existsSync(dosya) || fs.statSync(dosya).isDirectory()) dosya = path.join(DIST, "index.html");
-    if (!fs.existsSync(dosya)) {
-      return gonder(res, 503, "Ekran henüz derlenmedi. Bu klasörde şunu çalıştırın: npm run kur", "text/plain; charset=utf-8");
-    }
-    return gonder(res, 200, fs.readFileSync(dosya), TIPLER[path.extname(dosya)] || "application/octet-stream");
-  } catch (e) {
-    return gonder(res, 500, { hata: String(e.message || e) });
+    url = new URL(req.url, `http://${HOST}:${PORT}`);
+  } catch {
+    return gonder(res, 400, { hata: "geçersiz adres" });
   }
+
+  if (url.pathname === "/api/durum") return gonder(res, 200, durum());
+
+  if (url.pathname === "/api/akis") {
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+    res.write("data: " + JSON.stringify(durum()) + "\n\n");
+    dinleyenler.add(res);
+    // Bağlantı kopunca dinleyiciyi bırak. req yerine res dinlenir: req 'close' gövde bitince de tetiklenebilir.
+    res.on("close", () => dinleyenler.delete(res));
+    return;
+  }
+
+  if (req.method === "POST") {
+    if (!guvenliIstek(req)) return gonder(res, 403, { hata: "izin yok" });
+    const g = await govdeOku(req);
+
+    if (url.pathname === "/api/ayarlar") {
+      const { ayar, hatalar } = c.ayarDenetle(g);
+      if (hatalar.length) return gonder(res, 400, { hatalar });
+      const eski = c.ayarlariOku();
+      c.ayarlariYaz(ayar);
+      const degisen = Object.keys(ayar).filter((k) => k !== "gorunum" && ayar[k] !== eski[k]);
+      if (degisen.includes("durduruldu")) c.ekranMesajiYaz(ayar.durduruldu ? "dur" : "devam", "");
+      const sinir = degisen.filter((k) => k !== "durduruldu");
+      if (sinir.length) c.ekranMesajiYaz("ayar", sinir.map((k) => `${k}=${ayar[k]}`).join(", "));
+      degisti();
+      return gonder(res, 200, { ayar });
+    }
+
+    if (url.pathname === "/api/not") {
+      const metin = String(g.metin || "").trim();
+      if (!metin) return gonder(res, 400, { hata: "boş not" });
+      c.ekranMesajiYaz("not", metin);
+      return gonder(res, 200, { tamam: true });
+    }
+    return gonder(res, 404, { hata: "yok" });
+  }
+
+  // Ekran dosyaları
+  let kayit;
+  try {
+    kayit = decodeURIComponent(url.pathname);
+  } catch {
+    return gonder(res, 400, "geçersiz adres", "text/plain; charset=utf-8");
+  }
+  if (kayit.includes("\0")) return gonder(res, 400, "geçersiz adres", "text/plain; charset=utf-8");
+  const dosya0 = path.normalize(path.join(DIST, kayit));
+  if (dosya0 !== DIST && !dosya0.startsWith(DIST + path.sep)) return gonder(res, 403, "izin yok", "text/plain");
+  let dosya = dosya0;
+  if (!fs.existsSync(dosya) || fs.statSync(dosya).isDirectory()) dosya = path.join(DIST, "index.html");
+  if (!fs.existsSync(dosya)) {
+    return gonder(res, 503, "Ekran henüz derlenmedi. Bu klasörde şunu çalıştırın: npm run kur", "text/plain; charset=utf-8");
+  }
+  return gonder(res, 200, fs.readFileSync(dosya), TIPLER[path.extname(dosya)] || "application/octet-stream");
+}
+
+// Hata yanıtı. Yanıt zaten başladıysa (SSE gibi) yalnızca bağlantıyı kapatır.
+function hataYaniti(res, e) {
+  if (res.headersSent) {
+    try { res.end(); } catch {}
+    return;
+  }
+  const kod = Number.isInteger(e && e.kod) ? e.kod : 500;
+  // Gövde sınırı aşıldıysa bağlantı kapatılır; kalan veri okunmaz.
+  if (kod === 413) res.setHeader("Connection", "close");
+  try { gonder(res, kod, { hata: String((e && e.message) || e) }); } catch {}
+}
+
+const sunucu = http.createServer((req, res) => {
+  // Kopmuş bağlantıda oluşan hata süreci düşürmesin.
+  req.on("error", () => {});
+  res.on("error", () => {});
+  isle(req, res).catch((e) => hataYaniti(res, e));
 });
 
 sunucu.on("error", (e) => {
@@ -148,7 +218,13 @@ sunucu.on("error", (e) => {
 sunucu.listen(PORT, HOST, () => {
   console.log(`Sanal Ofis açık: http://${HOST}:${PORT}`);
   if (process.argv.includes("--ac")) {
-    const komut = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-    require("child_process").exec(`${komut} http://${HOST}:${PORT}`);
+    const adres = `http://${HOST}:${PORT}`;
+    // Windows'ta "start" ilk tırnaklı argümanı pencere başlığı sayar; boş başlık verilir.
+    const komut = process.platform === "darwin" ? `open "${adres}"`
+      : process.platform === "win32" ? `start "" "${adres}"`
+        : `xdg-open "${adres}"`;
+    require("child_process").exec(komut, (e) => {
+      if (e) console.log(`Tarayıcı açılamadı, adresi elle açın: ${adres}`);
+    });
   }
 });

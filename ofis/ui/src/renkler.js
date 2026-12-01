@@ -5,6 +5,7 @@ export const DURUM_RENK = {
   basarisiz: "#ff5a5a", // kırmızı: başarısız
   bitti: "#8a93a6", // soluk: bitti
   kayip: "#5b6272", // gri: ses vermiyor
+  kapandi: "#8a93a6", // oturumu kapandı
   bosta: "#5b6272",
 };
 
@@ -14,6 +15,7 @@ export const DURUM_AD = {
   basarisiz: "başarısız",
   bitti: "bitti",
   kayip: "ses vermiyor",
+  kapandi: "oturumu kapandı",
   bosta: "boşta",
 };
 

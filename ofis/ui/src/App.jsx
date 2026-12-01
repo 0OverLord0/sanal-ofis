@@ -225,6 +225,7 @@ function OdaBilgi({ durum, secili, sec }) {
       <div>
         <p className="ipucu">Ofiste bir odaya ya da dolaba tıklayın.</p>
         <ul className="oda-liste">
+          <li onClick={() => sec("_mudurluk")}><span className="nokta" style={{ background: "#e0a43a" }} />Genel Müdürlük</li>
           {durum.departmanlar.map((d) => (
             <li key={d.id} onClick={() => sec(d.id)}><span className="nokta" style={{ background: d.gorunum?.renk || "#4f8cff" }} />{d.ad || d.id}</li>
           ))}
@@ -307,7 +308,7 @@ function Calisanlar({ durum, filtre }) {
 
 const OLAY_AD = {
   SessionStart: "oturum açıldı", SessionEnd: "oturum kapandı", UserPromptSubmit: "kullanıcı yazdı", PreToolUse: "",
-  PermissionRequest: "izin bekliyor", Notification: "bildirim", Stop: "şef işi bitirdi", SubagentStart: "göreve başladı", SubagentStop: "raporu verdi",
+  PermissionRequest: "izin bekliyor", Notification: "bildirim", Stop: "işi bitirdi", SubagentStart: "göreve başladı", SubagentStop: "raporu verdi",
 };
 
 function Akis({ durum }) {
