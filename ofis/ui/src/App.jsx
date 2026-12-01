@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Ofis from "./Ofis.jsx";
 import { DURUM_AD, DURUM_RENK, KARAR_RENK } from "./renkler.js";
+import { sesAyarla } from "./ses.js";
 
 const GORUNUMLER = [
   ["3d", "3D"],
@@ -25,6 +26,8 @@ export default function App() {
   const [gorunum, setGorunum] = useState(null);
   const [tema, setTema] = useState(() => bellek("tema", "oto"));
   const [saat, setSaat] = useState(() => new Date().getHours());
+  const [sesAcik, setSesAcik] = useState(() => bellek("ses", true));
+  useEffect(() => { hatirla("ses", sesAcik); sesAyarla(sesAcik); }, [sesAcik]);
   useEffect(() => { const z = setInterval(() => setSaat(new Date().getHours()), 60000); return () => clearInterval(z); }, []);
   useEffect(() => hatirla("tema", tema), [tema]);
   const gece = tema === "gece" || (tema === "oto" && (saat < 7 || saat >= 19));
@@ -64,7 +67,7 @@ export default function App() {
         <Ofis durum={durum} gorunum={aktifGorunum} secili={secili} sec={sec} gece={gece} />
       </Canvas>
 
-      <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} tema={tema} setTema={setTema} />
+      <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} tema={tema} setTema={setTema} sesAcik={sesAcik} setSesAcik={setSesAcik} />
 
       {durum.departmanlar.length === 0 && (
         <div className="bos-ofis">
@@ -105,7 +108,7 @@ async function ayarGonder(degisiklik) {
 
 const TEMALAR = [["gunduz", "☀", "Gündüz"], ["gece", "☾", "Gece"], ["oto", "Oto", "Saate göre: 07-19 gündüz"]];
 
-function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema }) {
+function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema, sesAcik, setSesAcik }) {
   const { karar, limit } = durum;
   const calisan = durum.ajanlar.filter((a) => a.durum === "calisiyor" || a.durum === "bekliyor").length;
   return (
@@ -122,6 +125,7 @@ function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema }) {
         {TEMALAR.map(([k, ad, ipucu]) => (
           <button key={k} title={ipucu} className={tema === k ? "secili" : ""} onClick={() => setTema(k)}>{ad}</button>
         ))}
+        <button title={sesAcik ? "Sesi kapat" : "Sesi aç"} onClick={() => setSesAcik(!sesAcik)}>{sesAcik ? "🔊" : "🔇"}</button>
       </div>
       <div className="gorunum-sec">
         {GORUNUMLER.map(([k, ad]) => (

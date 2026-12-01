@@ -33,10 +33,31 @@ export function yerlesim(departmanlar) {
     o.z = Math.floor(i / sutun) * adim - oz;
     o.masalar = masalar(o);
     o.dolap = [o.x + ODA / 2 - 0.8, 0, o.z - ODA / 2 + 0.8];
+    o.duvarlar = duvarlar(o);
   });
   const dinlenme = odalar.find((o) => o.tur === "dinlenme");
   dinlenme.yerler = dinlenmeYerleri(dinlenme);
-  return { odalar, dinlenme, arsiv: odalar[odalar.length - 1], genislik: sutun * adim, derinlik: satir * adim };
+  // Ofisin dış sınırı: odaların dış kenarlarının kutusu (bu dışı yürünmez).
+  const zemin = {
+    x0: Math.min(...odalar.map((o) => o.x)) - ODA / 2,
+    x1: Math.max(...odalar.map((o) => o.x)) + ODA / 2,
+    z0: Math.min(...odalar.map((o) => o.z)) - ODA / 2,
+    z1: Math.max(...odalar.map((o) => o.z)) + ODA / 2,
+  };
+  return { odalar, dinlenme, arsiv: odalar[odalar.length - 1], genislik: sutun * adim, derinlik: satir * adim, zemin };
+}
+
+// Bir odanın duvar parçaları (merkez x, z; uzunluk; dik = y ekseninde 90° dönük).
+// Arka ve sol tam; sağda ve önde kapı boşlukları var. Çizim de bu listeden yapılır.
+function duvarlar(o) {
+  const yar = ODA / 2;
+  return [
+    { x: o.x, z: o.z - yar, uzunluk: ODA, dik: false },
+    { x: o.x - yar, z: o.z, uzunluk: ODA, dik: true },
+    { x: o.x + yar, z: o.z - yar / 2 - 0.5, uzunluk: yar - 1, dik: true },
+    { x: o.x - yar / 2 - 0.6, z: o.z + yar, uzunluk: yar - 1.2, dik: false },
+    { x: o.x + yar / 2 + 0.6, z: o.z + yar, uzunluk: yar - 1.2, dik: false },
+  ];
 }
 
 // Masa yerleri: iki sıra, her masanın önünde bir sandalye (karakterin oturduğu yer).
