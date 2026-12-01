@@ -33,7 +33,9 @@ code { background: #0c0f15; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .cubuk-esik.dur { background: #ff5a5a; }
 .sayac b { font-size: 15px; }
 .kopuk { color: #ff8a8a; }
-.gorunum-sec { margin-left: auto; display: flex; border: 1px solid var(--cizgi); border-radius: 8px; overflow: hidden; }
+.tema-sec { margin-left: auto; }
+.tema-sec + .gorunum-sec { margin-left: 0 !important; }
+.gorunum-sec { display: flex; border: 1px solid var(--cizgi); border-radius: 8px; overflow: hidden; }
 .gorunum-sec button { background: none; border: 0; padding: 5px 12px; }
 .gorunum-sec button.secili { background: var(--vurgu); color: white; }
 

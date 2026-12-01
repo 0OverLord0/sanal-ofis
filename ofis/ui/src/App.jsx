@@ -23,6 +23,11 @@ export default function App() {
   const [panel, setPanel] = useState(() => bellek("panel", "sinirlar"));
   const [panelAcik, setPanelAcik] = useState(() => bellek("panelAcik", true));
   const [gorunum, setGorunum] = useState(null);
+  const [tema, setTema] = useState(() => bellek("tema", "oto"));
+  const [saat, setSaat] = useState(() => new Date().getHours());
+  useEffect(() => { const z = setInterval(() => setSaat(new Date().getHours()), 60000); return () => clearInterval(z); }, []);
+  useEffect(() => hatirla("tema", tema), [tema]);
+  const gece = tema === "gece" || (tema === "oto" && (saat < 7 || saat >= 19));
 
   useEffect(() => {
     let es;
@@ -53,13 +58,13 @@ export default function App() {
   };
 
   return (
-    <div className="ekran">
+    <div className={"ekran" + (gece ? " gece" : " gunduz")}>
       <Canvas dpr={[1, 1.5]} className="tuval" gl={{ antialias: true }}>
-        <color attach="background" args={["#11141b"]} />
-        <Ofis durum={durum} gorunum={aktifGorunum} secili={secili} sec={sec} />
+        <color attach="background" args={[gece ? "#0b0e16" : "#e9eef5"]} />
+        <Ofis durum={durum} gorunum={aktifGorunum} secili={secili} sec={sec} gece={gece} />
       </Canvas>
 
-      <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} />
+      <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} tema={tema} setTema={setTema} />
 
       {durum.departmanlar.length === 0 && (
         <div className="bos-ofis">
@@ -98,7 +103,9 @@ async function ayarGonder(degisiklik) {
   return j;
 }
 
-function UstSerit({ durum, bagli, gorunum, gorunumSec }) {
+const TEMALAR = [["gunduz", "☀", "Gündüz"], ["gece", "☾", "Gece"], ["oto", "Oto", "Saate göre: 07-19 gündüz"]];
+
+function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema }) {
   const { karar, limit } = durum;
   const calisan = durum.ajanlar.filter((a) => a.durum === "calisiyor" || a.durum === "bekliyor").length;
   return (
@@ -111,6 +118,11 @@ function UstSerit({ durum, bagli, gorunum, gorunumSec }) {
       <Cubuk ad="Hafta" v={limit.hafta} ayar={durum.ayar} />
       <div className="sayac">Çalışan: <b>{calisan}</b> / {durum.ayar.ayniAndaEnFazla}</div>
       {!bagli && <div className="kopuk">bağlantı koptu, yeniden deneniyor…</div>}
+      <div className="gorunum-sec tema-sec">
+        {TEMALAR.map(([k, ad, ipucu]) => (
+          <button key={k} title={ipucu} className={tema === k ? "secili" : ""} onClick={() => setTema(k)}>{ad}</button>
+        ))}
+      </div>
       <div className="gorunum-sec">
         {GORUNUMLER.map(([k, ad]) => (
           <button key={k} className={gorunum === k ? "secili" : ""} onClick={() => gorunumSec(k)}>{ad}</button>

@@ -1,12 +1,16 @@
 // Ofisin yerleşimi kendiliğinden hesaplanır: koordinat yazmaya gerek yok.
 // Her oda ODA x ODA birimdir; odalar ızgaraya dizilir.
-// İlk oda Genel Müdürlük (şef ve genel işçiler), son oda Arşiv.
+// Sıra: Genel Müdürlük, departmanlar, Dinlenme, Arşiv.
 export const ODA = 9;
 const ARA = 1.2;
+export const GENEL_KADRO = 4; // müdürlükteki genel işçi masaları
+
+// Yön: karakterin baktığı yön (y ekseni açısı; 0 = +z, PI = -z).
+const ON = 0, ARKA = Math.PI, SAG = Math.PI / 2, SOL = -Math.PI / 2;
 
 export function yerlesim(departmanlar) {
   const odalar = [
-    { id: "_mudurluk", ad: "Genel Müdürlük", tur: "mudurluk", renk: "#e0a43a", masa: 4, esyalar: ["kanepe", "bitki"] },
+    { id: "_mudurluk", ad: "Genel Müdürlük", tur: "mudurluk", renk: "#e0a43a", masa: GENEL_KADRO, esyalar: ["bitki", "ekran"] },
     ...departmanlar.map((d) => ({
       id: d.id,
       ad: d.ad || d.id,
@@ -16,6 +20,7 @@ export function yerlesim(departmanlar) {
       esyalar: (d.gorunum && d.gorunum.esyalar) || [],
       hatali: d.hatalar && d.hatalar.length > 0,
     })),
+    { id: "_dinlenme", ad: "Dinlenme", tur: "dinlenme", renk: "#c77dff", masa: 0, esyalar: [] },
     { id: "_arsiv", ad: "Arşiv", tur: "arsiv", renk: "#9aa3b5", masa: 0, esyalar: ["bitki"] },
   ];
   const sutun = Math.ceil(Math.sqrt(odalar.length));
@@ -29,8 +34,9 @@ export function yerlesim(departmanlar) {
     o.masalar = masalar(o);
     o.dolap = [o.x + ODA / 2 - 0.8, 0, o.z - ODA / 2 + 0.8];
   });
-  const genislik = sutun * adim;
-  return { odalar, genislik, derinlik: satir * adim };
+  const dinlenme = odalar.find((o) => o.tur === "dinlenme");
+  dinlenme.yerler = dinlenmeYerleri(dinlenme);
+  return { odalar, dinlenme, arsiv: odalar[odalar.length - 1], genislik: sutun * adim, derinlik: satir * adim };
 }
 
 // Masa yerleri: iki sıra, her masanın önünde bir sandalye (karakterin oturduğu yer).
@@ -48,4 +54,34 @@ function masalar(o) {
     liste.push({ x, z });
   }
   return liste;
+}
+
+// Dinlenme odasındaki yerler ve oradaki hareket (poz).
+// İlk sıradakiler önce dolar; şef boştayken koltuğa oturur.
+function dinlenmeYerleri(o) {
+  const x = o.x, z = o.z;
+  const y = (dx, dz, yon, poz) => ({ konum: [x + dx, 0, z + dz], yon, poz });
+  return {
+    sef: y(3.2, -0.2, SOL, "otur"),
+    liste: [
+      y(-1.75, -2.1, SAG, "pinpon"),
+      y(1.75, -2.1, SOL, "pinpon"),
+      y(-2.6, 3.05, ARKA, "otur"),
+      y(-1.9, 3.05, ARKA, "otur"),
+      y(-1.2, 3.05, ARKA, "otur"),
+      y(2.6, 2.6, SAG, "kahve"),
+      y(3.0, 1.6, SAG, "kahve"),
+      y(1.2, 0.6, SOL, "sohbet"),
+      y(0.2, 0.6, SAG, "sohbet"),
+      y(-3.4, 0.2, SAG, "ayakta"),
+      y(-0.6, -0.6, ON, "ayakta"),
+      y(0.8, -0.4, ARKA, "ayakta"),
+    ],
+  };
+}
+
+// Kalabalık olursa liste dışında kalanlar için oda içinde ayakta duracak yerler.
+export function tasmaYeri(o, i) {
+  const k = i % 5, s = Math.floor(i / 5) % 3;
+  return { konum: [o.x - 3 + k * 1.4, 0, o.z + 1.8 - s * 1.0], yon: ON, poz: "ayakta" };
 }

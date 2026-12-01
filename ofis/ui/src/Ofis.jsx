@@ -1,62 +1,48 @@
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useMemo } from "react";
 import { Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
-import { ODA, yerlesim } from "./yerlesim.js";
-import { DURUM_RENK, MODEL_RENK, modelRengi } from "./renkler.js";
+import { ODA, GENEL_KADRO, yerlesim, tasmaYeri } from "./yerlesim.js";
+import { MODEL_RENK } from "./renkler.js";
+import Karakter, { gorunusUret } from "./Karakter.jsx";
+import { Dinlenme } from "./Dinlenme.jsx";
 
 const DUVAR_Y = 0.7;
 const ARSIVDE_KAL_MS = 15000;
+const RAPOR_GOSTER_MS = 10 * 60000;
+const AKTIF = (a) => a.durum === "calisiyor" || a.durum === "bekliyor";
 
-export default function Ofis({ durum, gorunum, secili, sec }) {
-  const { odalar, genislik, derinlik } = useMemo(() => yerlesim(durum.departmanlar), [durum.departmanlar]);
+export default function Ofis({ durum, gorunum, secili, sec, gece }) {
+  const plan = useMemo(() => yerlesim(durum.departmanlar), [durum.departmanlar]);
+  const { odalar, genislik, derinlik } = plan;
   const boyut = Math.max(genislik, derinlik);
-  const yerler = useMemo(() => ajanYerleri(durum, odalar), [durum, odalar]);
-  const mudurluk = odalar[0];
-  const sefYeri = mudurluk.masalar[0];
   const sefDurum = enCanliOturum(durum.oturumlar);
+  const { kisiler, sef } = useMemo(() => kadroKur(durum, plan, sefDurum), [durum, plan, sefDurum]);
 
   return (
     <>
       {/* drei Html: sahnedeki ilk etiket bazen boş kalıyor; boş bir yer tutucu bunu önler. */}
       <Html><span /></Html>
       <Kamera gorunum={gorunum} boyut={boyut} />
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[boyut, boyut * 1.5, boyut * 0.6]} intensity={1.1} castShadow={false} />
-      <hemisphereLight args={["#bcd3ff", "#202430", 0.35]} />
+      <Isiklar gece={gece} boyut={boyut} odalar={odalar} />
 
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.02, 0]} onClick={() => sec(null)}>
         <planeGeometry args={[genislik + 6, derinlik + 6]} />
-        <meshStandardMaterial color="#1b1f2a" />
+        <meshStandardMaterial color={gece ? "#141823" : "#cfd6e0"} />
       </mesh>
 
       {odalar.map((o) => (
-        <Oda key={o.id} oda={o} secili={secili === o.id} sec={sec} />
+        <Oda key={o.id} oda={o} secili={secili === o.id} sec={sec} gece={gece} />
       ))}
+      <Dinlenme oda={plan.dinlenme} gece={gece} />
 
-      <Karakter
-        id="_sef"
-        hedef={[sefYeri.x, 0, sefYeri.z + 0.9]}
-        renk={MODEL_RENK.sef}
-        durum={sefDurum ? sefDurum.durum : "bosta"}
-        etiket={"Genel şef" + (sefDurum && sefDurum.sonIs ? " · " + sefDurum.sonIs : "")}
-        buyuk
-      />
-
-      {yerler.map((y) => (
-        <group key={y.ajan.id}>
-          <Karakter
-            id={y.ajan.id}
-            hedef={y.hedef}
-            renk={modelRengi(y.ajan, durum.departmanlar)}
-            durum={y.ajan.durum}
-            etiket={`${y.ajan.tip || "çalışan"} · ${y.ajan.sonIs || ""}`}
-            yuruyor={y.arsivde}
-          />
-          {(y.ajan.durum === "calisiyor" || y.ajan.durum === "bekliyor") && (
+      <Karakter {...sef} buyuk />
+      {kisiler.map((k) => (
+        <group key={k.id}>
+          <Karakter {...k} />
+          {k.baglanti && (
             <Line
-              points={[[sefYeri.x, 1.2, sefYeri.z + 0.9], [y.hedef[0], 1.2, y.hedef[2]]]}
-              color={modelRengi(y.ajan, durum.departmanlar)}
+              points={[[sef.hedef[0], 1.3, sef.hedef[2]], [k.hedef[0], 1.3, k.hedef[2]]]}
+              color={k.baglanti}
               lineWidth={1.5}
               dashed
               dashSize={0.4}
@@ -77,26 +63,101 @@ function enCanliOturum(oturumlar) {
   return [...oturumlar].sort((a, b) => (sira[a.durum] ?? 3) - (sira[b.durum] ?? 3) || b.son - a.son)[0];
 }
 
-// Her ajana bir masa ver; departman odası doluysa kalanlar oda içinde ayakta bekler.
-function ajanYerleri(durum, odalar) {
-  const odaBul = (id) => odalar.find((o) => o.id === id) || odalar[0];
-  const arsiv = odalar[odalar.length - 1];
-  const dolu = {};
-  return durum.ajanlar.map((a) => {
-    const oda = a.departman && a.departman !== "genel" ? odaBul(a.departman) : odalar[0];
+// Her odanın sabit kadrosu var (departmanda masa sayısı kadar, müdürlükte genel işçiler).
+// İş gelince kadrodan biri masasına geçer ve yazar; iş yokken dinlenme odasında
+// pinpon oynar, kanepede oturur, kahve içer. Kadrodan fazla ajan çalışırsa
+// fazlası odada ayakta çalışır. Arşivden dosya okuyan arşive yürür.
+function kadroKur(durum, plan, sefDurum) {
+  const { odalar, dinlenme, arsiv } = plan;
+  const mudurluk = odalar[0];
+  const kisiler = [];
+  let bostaSira = 0;
+  const bostaYer = () => {
+    const i = bostaSira++;
+    return dinlenme.yerler.liste[i] || tasmaYeri(dinlenme, i - dinlenme.yerler.liste.length);
+  };
+
+  for (const oda of odalar) {
+    if (oda.tur !== "mudurluk" && oda.tur !== "departman") continue;
+    const dep = durum.departmanlar.find((d) => d.id === oda.id);
+    const gomlek = oda.tur === "mudurluk" ? "#6b7a90" : oda.renk;
+    const buOda = (a) => (oda.tur === "mudurluk" ? !a.departman || a.departman === "genel" || !odalar.some((o) => o.id === a.departman) : a.departman === oda.id);
+    const ajanlar = durum.ajanlar.filter(buOda);
+    const aktif = ajanlar.filter(AKTIF);
+    const biten = ajanlar.filter((a) => !AKTIF(a) && durum.simdi - (a.bitti || a.son) < RAPOR_GOSTER_MS)
+      .sort((a, b) => (b.bitti || b.son) - (a.bitti || a.son));
     const masalar = oda.masalar.filter((m) => !m.sef);
-    const i = (dolu[oda.id] = (dolu[oda.id] ?? -1) + 1);
-    let hedef;
-    if (i < masalar.length) hedef = [masalar[i].x, 0, masalar[i].z + 0.9];
-    else hedef = [oda.x - ODA / 2 + 1 + (i - masalar.length) * 0.9, 0, oda.z + ODA / 2 - 1];
-    const arsivde = a.arsivde && durum.simdi - a.arsivde < ARSIVDE_KAL_MS;
-    if (arsivde) hedef = [arsiv.dolap[0] - 0.9, 0, arsiv.dolap[2] + 0.9];
-    return { ajan: a, hedef, arsivde };
-  });
+    const kadro = oda.tur === "mudurluk" ? GENEL_KADRO : masalar.length;
+    const n = Math.max(kadro, aktif.length);
+
+    for (let i = 0; i < n; i++) {
+      const id = `${oda.id}#${i}`;
+      const g = gorunusUret(id, gomlek);
+      const a = aktif[i];
+      const model = a ? modelAdi(a, dep) : null;
+      if (a) {
+        const masa = masalar[i];
+        let yer = masa ? { konum: [masa.x, 0, masa.z + 0.9], yon: Math.PI, poz: a.durum === "bekliyor" ? "bekle" : "yaz" }
+          : { konum: [oda.x - ODA / 2 + 1 + (i - masalar.length) * 0.9, 0, oda.z + ODA / 2 - 1.2], yon: Math.PI, poz: "ayakta" };
+        if (a.arsivde && durum.simdi - a.arsivde < ARSIVDE_KAL_MS) {
+          yer = { konum: [arsiv.dolap[0] - 0.4 - (i % 3) * 0.7, 0, arsiv.dolap[2] + 1.0], yon: Math.PI, poz: "ayakta" };
+        }
+        kisiler.push({
+          id, gorunus: g, hedef: yer.konum, yon: yer.yon, poz: yer.poz, durum: a.durum,
+          etiket: (a.arsivde && durum.simdi - a.arsivde < ARSIVDE_KAL_MS ? "arşivde · " : "") + `${a.tip || "çalışan"} · ${a.sonIs || ""}`,
+          baglanti: model === "sonnet" ? MODEL_RENK.sonnet : MODEL_RENK.haiku,
+        });
+      } else {
+        const b = biten[i - aktif.length];
+        const yer = bostaYer();
+        kisiler.push({
+          id, gorunus: g, hedef: yer.konum, yon: yer.yon, poz: yer.poz,
+          durum: b ? b.durum : "bosta",
+          etiket: b ? `${oda.ad} · ${b.durum === "basarisiz" ? "başarısız" : "bitti"}: ${b.sonIs || ""}` : null,
+          soluk: false,
+        });
+      }
+    }
+  }
+
+  const sefMasa = mudurluk.masalar[0];
+  const sefCalisiyor = sefDurum && (sefDurum.durum === "calisiyor" || sefDurum.durum === "bekliyor");
+  const sefYer = sefCalisiyor
+    ? { konum: [sefMasa.x, 0, sefMasa.z + 0.9], yon: Math.PI, poz: sefDurum.durum === "bekliyor" ? "bekle" : "yaz" }
+    : dinlenme.yerler.sef;
+  const sef = {
+    id: "_sef", gorunus: { ...gorunusUret("genel-sef", MODEL_RENK.sef), sacTipi: 0 },
+    hedef: sefYer.konum, yon: sefYer.yon, poz: sefYer.poz,
+    durum: sefDurum ? sefDurum.durum : "bosta",
+    etiket: "Genel şef" + (sefDurum && sefDurum.sonIs ? " · " + sefDurum.sonIs : sefCalisiyor ? "" : " · dinleniyor"),
+  };
+  return { kisiler, sef };
+}
+
+function modelAdi(a, dep) {
+  const t = a.tip || "";
+  if (t.includes("sonnet") || t === "ara-sef") return "sonnet";
+  if (t.includes("haiku")) return "haiku";
+  return dep && dep.model === "sonnet" ? "sonnet" : "haiku";
+}
+
+// Işıklar hep aynı nesneler; gündüz/gece yalnızca güçleri ve renkleri değişir
+// (ışık sayısı değişince malzemelerin yeniden derlenmesi gerekmesin diye).
+function Isiklar({ gece, boyut, odalar }) {
+  return (
+    <>
+      <ambientLight intensity={gece ? 0.4 : 0.6} color={gece ? "#9fb2e6" : "#ffffff"} />
+      <directionalLight position={gece ? [-boyut, boyut * 1.2, -boyut * 0.4] : [boyut, boyut * 1.5, boyut * 0.6]} intensity={gece ? 0.35 : 1.2} color={gece ? "#a9bcff" : "#ffffff"} />
+      <hemisphereLight args={[gece ? "#33477a" : "#cfe3ff", gece ? "#0b0d14" : "#3a4152", gece ? 0.4 : 0.4]} />
+      {odalar.map((o) => (
+        <pointLight key={o.id} position={[o.x, 3.4, o.z]} intensity={gece ? 22 : 0} distance={12} decay={1.5} color="#ffd9a0" />
+      ))}
+    </>
+  );
 }
 
 function Kamera({ gorunum, boyut }) {
-  const uzak = boyut * 1.1 + 8;
+  const uzak = boyut * 0.8 + 6;
   if (gorunum === "3d") {
     return (
       <>
@@ -116,13 +177,13 @@ function Kamera({ gorunum, boyut }) {
   }
   return (
     <>
-      <OrthographicCamera key="izo" makeDefault position={[40, 40, 40]} zoom={zoom * 0.8} near={0.1} far={300} />
+      <OrthographicCamera key="izo" makeDefault position={[40, 40, 40]} zoom={zoom * 1.05} near={0.1} far={300} />
       <OrbitControls makeDefault enableRotate={false} screenSpacePanning />
     </>
   );
 }
 
-function Oda({ oda, secili, sec }) {
+function Oda({ oda, secili, sec, gece }) {
   const yar = ODA / 2;
   const renk = oda.hatali ? "#ff5a5a" : oda.renk;
   const tikla = (e) => { e.stopPropagation(); sec(oda.id); };
@@ -130,7 +191,7 @@ function Oda({ oda, secili, sec }) {
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[oda.x, 0, oda.z]} onClick={tikla}>
         <planeGeometry args={[ODA, ODA]} />
-        <meshStandardMaterial color={renk} transparent opacity={secili ? 0.42 : 0.22} />
+        <meshStandardMaterial color={renk} transparent opacity={secili ? 0.5 : gece ? 0.3 : 0.32} />
       </mesh>
       {/* Duvarlar: arka ve sol tam, sağ ve önde kapı boşluğu */}
       <Duvar x={oda.x} z={oda.z - yar} uzunluk={ODA} renk={renk} />
@@ -140,10 +201,10 @@ function Oda({ oda, secili, sec }) {
       <Duvar x={oda.x + yar / 2 + 0.6} z={oda.z + yar} uzunluk={yar - 1.2} renk={renk} />
 
       {oda.masalar.map((m, i) => (
-        <Masa key={i} x={m.x} z={m.z} sef={m.sef} />
+        <Masa key={i} x={m.x} z={m.z} sef={m.sef} gece={gece} />
       ))}
 
-      {oda.tur !== "mudurluk" && <Dolap konum={oda.dolap} renk={renk} arsiv={oda.tur === "arsiv"} tikla={tikla} />}
+      {oda.tur !== "mudurluk" && oda.tur !== "dinlenme" && <Dolap konum={oda.dolap} renk={renk} arsiv={oda.tur === "arsiv"} tikla={tikla} />}
       {oda.tur === "arsiv" && (
         <>
           <Dolap konum={[oda.dolap[0] - 1.4, 0, oda.dolap[2]]} renk={renk} arsiv tikla={tikla} />
@@ -173,7 +234,7 @@ function Duvar({ x, z, uzunluk, renk, dik }) {
   );
 }
 
-function Masa({ x, z, sef }) {
+function Masa({ x, z, sef, gece }) {
   const g = sef ? 2.4 : 1.6;
   return (
     <group position={[x, 0, z]}>
@@ -189,7 +250,7 @@ function Masa({ x, z, sef }) {
       ))}
       <mesh position={[0, 1.05, -0.25]}>
         <boxGeometry args={[0.7, 0.45, 0.05]} />
-        <meshStandardMaterial color="#141820" emissive="#2b5c9e" emissiveIntensity={0.35} />
+        <meshStandardMaterial color="#141820" emissive="#2b5c9e" emissiveIntensity={gece ? 1.1 : 0.35} />
       </mesh>
       <mesh position={[0, 0.45, 0.85]}>
         <boxGeometry args={[0.55, 0.08, 0.55]} />
@@ -272,62 +333,4 @@ function Esya({ tur, oda, sira }) {
     default:
       return null;
   }
-}
-
-// Karakter: gövde modelin rengini taşır; başın üstündeki ışık durumu gösterir.
-// Çalışırken ışık yavaşça parlayıp kısılır ama sönmez; sarı sabit; biten soluklaşır.
-function Karakter({ id, hedef, renk, durum, etiket, buyuk, yuruyor }) {
-  const grup = useRef();
-  const isik = useRef();
-  const govdeMat = useRef();
-  const hedefV = useMemo(() => new THREE.Vector3(), []);
-  const ilk = useRef(true);
-  const olcek = buyuk ? 1.15 : 1;
-  const isikRengi = DURUM_RENK[durum] || DURUM_RENK.bosta;
-  const soluk = durum === "bitti" || durum === "kayip";
-
-  useFrame((st, dt) => {
-    if (!grup.current) return;
-    hedefV.set(hedef[0], hedef[1], hedef[2]);
-    if (ilk.current) { grup.current.position.copy(hedefV); ilk.current = false; }
-    const p = grup.current.position;
-    const fark = hedefV.clone().sub(p);
-    const mesafe = fark.length();
-    const t = st.clock.elapsedTime;
-    if (mesafe > 0.05) {
-      p.add(fark.normalize().multiplyScalar(Math.min(mesafe, dt * 3.2)));
-      grup.current.rotation.y = Math.atan2(fark.x, fark.z);
-      p.y = Math.abs(Math.sin(t * 10)) * 0.08;
-    } else {
-      grup.current.rotation.y = THREE.MathUtils.lerp(grup.current.rotation.y, Math.PI, 0.1);
-      p.y = durum === "calisiyor" ? Math.sin(t * 6 + id.length) * 0.025 : 0;
-    }
-    if (isik.current) {
-      const yogun = durum === "calisiyor" ? 0.9 + Math.sin(t * 2.2) * 0.6 : durum === "bekliyor" ? 1.2 : 0.4;
-      isik.current.emissiveIntensity = yogun;
-    }
-    if (govdeMat.current) govdeMat.current.opacity = soluk ? 0.4 : 1;
-  });
-
-  return (
-    <group ref={grup} scale={olcek}>
-      <mesh position={[0, 0.55, 0]}>
-        <capsuleGeometry args={[0.28, 0.6, 6, 12]} />
-        <meshStandardMaterial ref={govdeMat} color={renk} transparent />
-      </mesh>
-      <mesh position={[0, 1.25, 0]}>
-        <sphereGeometry args={[0.24, 16, 16]} />
-        <meshStandardMaterial color="#f0d3b4" transparent opacity={soluk ? 0.4 : 1} />
-      </mesh>
-      <mesh position={[0, 1.75, 0]}>
-        <sphereGeometry args={[0.11, 12, 12]} />
-        <meshStandardMaterial ref={isik} color={isikRengi} emissive={isikRengi} emissiveIntensity={1} />
-      </mesh>
-      <Html position={[0, 2.15, 0]} center zIndexRange={[20, 10]}>
-        <div className={"karakter-etiket" + (soluk ? " soluk" : "")} title={etiket}>
-          {yuruyor ? "arşive gidiyor…" : etiket}
-        </div>
-      </Html>
-    </group>
-  );
 }

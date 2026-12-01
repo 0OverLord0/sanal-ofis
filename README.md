@@ -13,7 +13,10 @@ görselleştirildiği ve sınırlarının ekrandan ayarlandığı sistem.
   departmanlara dağıtır, her çalışan şefe sabit biçimde rapor verir.
 - **Sınırlar ekrandan.** Aynı anda kaç ajan çalışacağı, limit eşikleri ve DUR
   düğmesi ofis ekranındadır ve sistem tarafından zorla uygulanır.
-- **Üç görünüm.** 3D, izometrik (2.5D) ve tepeden.
+- **Üç görünüm.** 3D, izometrik (2.5D) ve tepeden; gündüz, gece ya da saate göre.
+- **Canlı ofis.** Blok insan karakterler. İş gelince çalışan masasına geçip yazar,
+  sizden onay beklerken elini kaldırır, arşivden dosya okurken arşive yürür.
+  İş yokken dinlenme odasında pinpon oynar, kanepede oturur, kahve içer.
 - **Onay listesi.** Mesaj göndermek, ödeme, rezervasyon, dosya silmek gibi
   işler her seferinde onayınızı ister.
 
@@ -56,7 +59,9 @@ and have their limits set from the screen.
   departments; every worker reports back in a fixed format.
 - **Limits on screen:** max concurrent agents, usage thresholds and a STOP button,
   enforced by a hook.
-- **Three views:** 3D, isometric (2.5D), top-down.
+- **Three views:** 3D, isometric (2.5D), top-down; day, night or by clock.
+- **Living office:** blocky people walk to their desk and type when given work, raise a
+  hand when waiting for you, walk to the archive, and hang out in the lounge when idle.
 - **Approval list:** sending messages, paying, booking, deleting files etc. always
   ask first.
 
