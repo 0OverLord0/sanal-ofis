@@ -373,8 +373,11 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
       for (const ek of ["x", "z"]) {
         if (Math.abs(k.position[ek]) > sinir) { k.position[ek] = Math.sign(k.position[ek]) * sinir; f.hiz[ek] *= -0.5; }
       }
-      if (k.position.y <= 0 && f.hiz.y < 0) {
-        k.position.y = 0;
+      // Karakter ayaklarından döner: ters ya da yan dururken başı ayaklarının altına iner.
+      // Yere değme, ayak değil vücudun en alçak noktasına göre denetlenir.
+      const taban = zemineGomulme(k.rotation.x);
+      if (k.position.y < taban) k.position.y = taban;
+      if (k.position.y <= taban && f.hiz.y < 0) {
         // yere düştüğü nokta duvarın içindeyse en yakın boş hücreye kaydır
         if (izgara) {
           const [px, pz] = bosNoktaBul(izgara, k.position.x, k.position.z);
@@ -386,6 +389,8 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
           f.mod = "yat";
           f.yatBitis = simdi + 1.6;
           f.donus = 0;
+          // Havada birikmiş taklaları at (-PI..PI), yoksa yatarken hepsini geri sarar.
+          k.rotation.x = Math.atan2(Math.sin(k.rotation.x), Math.cos(k.rotation.x));
           tepkiGoster("Ay!");
           ay();
         }
@@ -395,7 +400,7 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
     }
     if (f.mod === "yat") {
       k.rotation.x += (-Math.PI / 2 - k.rotation.x) * Math.min(1, dt * 10);
-      k.position.y = 0.15;
+      k.position.y = Math.max(0.15, zemineGomulme(k.rotation.x));
       if (simdi > f.yatBitis) { f.mod = "kalk"; f.bayildi = false; setAnlik(null); }
       return;
     }
@@ -403,6 +408,7 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
       k.rotation.x += (0 - k.rotation.x) * Math.min(1, dt * 6);
       k.rotation.z += (0 - k.rotation.z) * Math.min(1, dt * 6);
       k.position.y += (0 - k.position.y) * Math.min(1, dt * 6);
+      k.position.y = Math.max(k.position.y, zemineGomulme(k.rotation.x));
       if (Math.abs(k.rotation.x) < 0.02) { k.rotation.x = 0; k.rotation.z = 0; k.position.y = 0; f.mod = "normal"; f.yolGerek = true; }
       return;
     }
@@ -602,6 +608,12 @@ export default function Karakter({ hedef, yon = Math.PI, poz = "ayakta", gorunus
       </group>
     </>
   );
+}
+
+// Ayaklarından x ekseninde `aci` kadar dönmüş karakterin zeminin altına inmemesi için
+// kökün en az ne kadar yüksekte olması gerektiği (boy ~1.9, gövde kalınlığı ~0.4).
+function zemineGomulme(aci) {
+  return Math.max(0, -1.9 * Math.cos(aci)) + 0.2 * Math.abs(Math.sin(aci));
 }
 
 function donmeyeYaklas(nesne, hedefAci, oran) {
