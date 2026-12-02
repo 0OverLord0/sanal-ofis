@@ -99,10 +99,10 @@ Departmanın görünümü (oda rengi, eşyalar, masa sayısı) `departman.json` 
 
 | Belirti | Ne yap |
 |---|---|
-| Ofis ekranı açılmıyor | `KUR.md` içindeki "Ofisi başlat" adımını uygula. |
+| Ofis ekranı açılmıyor | `KUR.md` adım 6 (Ofisi aç) adımını uygula. |
 | Ajan başlatma reddedildi | Sınır dolu ya da DUR basılı. Kullanıcıya söyle, ekrandan bakmasını iste. |
 | Limit "BILINMIYOR" | Durum çubuğu henüz veri yazmadı. Kullanıcıya bir kez normal mesaj attır, tekrar oku. DIKKAT gibi davran. |
-| Karakter görünmüyor | Kancalar kurulmamış olabilir: `KUR.md` adım 4. |
+| Karakter görünmüyor | Kancalar kurulmamış olabilir: `KUR.md` adım 5 (klasöre güven, kancalar). |
 | Departman ekranda yok | `node ofis/departman-uret.js` hata vermiş olabilir; çıktısını oku. |
 
 ## 6. Kullanıcıyla konuşma biçimi

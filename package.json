@@ -1,13 +1,20 @@
 {
   "name": "sanal-ofis",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Departmanlı 3D sanal ofis: Claude Code ajanları için orkestrasyon ve görselleştirme",
-  "scripts": {
-    "kur": "npm --prefix ofis/ui install && npm --prefix ofis/ui run build",
-    "start": "node ofis/sunucu.js --ac",
-    "departman": "node ofis/departman-uret.js"
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0OverLord0/sanal-ofis.git"
   },
-  "engines": { "node": ">=20" },
+  "scripts": {
+    "kur": "node ofis/kur.js",
+    "start": "node ofis/sunucu.js --ac",
+    "departman": "node ofis/departman-uret.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT"
 }

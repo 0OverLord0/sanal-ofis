@@ -5,6 +5,7 @@ import { ODA, GENEL_KADRO, yerlesim, tasmaYeri } from "./yerlesim.js";
 import { MODEL_RENK } from "./renkler.js";
 import Karakter, { gorunusUret } from "./Karakter.jsx";
 import { Dinlenme } from "./Dinlenme.jsx";
+import { izgaraKur } from "./yol.js";
 
 const DUVAR_Y = 0.7;
 const ARSIVDE_KAL_MS = 15000;
@@ -13,6 +14,8 @@ const AKTIF = (a) => a.durum === "calisiyor" || a.durum === "bekliyor";
 
 export default function Ofis({ durum, gorunum, secili, sec, gece }) {
   const plan = useMemo(() => yerlesim(durum.departmanlar), [durum.departmanlar]);
+  // Yürüme ızgarası yalnız plan değişince kurulur; karakterler yolu bunda arar.
+  const izgara = useMemo(() => izgaraKur(plan), [plan]);
   const { odalar, genislik, derinlik } = plan;
   const boyut = Math.max(genislik, derinlik);
   const sefDurum = enCanliOturum(durum.oturumlar);
@@ -35,10 +38,10 @@ export default function Ofis({ durum, gorunum, secili, sec, gece }) {
       ))}
       <Dinlenme oda={plan.dinlenme} gece={gece} />
 
-      <Karakter {...sef} buyuk sinir={Math.max(genislik, derinlik) / 2 + 2} />
+      <Karakter {...sef} buyuk izgara={izgara} sinir={Math.max(genislik, derinlik) / 2 + 2} />
       {kisiler.map((k) => (
         <group key={k.id}>
-          <Karakter {...k} sinir={Math.max(genislik, derinlik) / 2 + 2} />
+          <Karakter {...k} izgara={izgara} sinir={Math.max(genislik, derinlik) / 2 + 2} />
           {k.baglanti && (
             <Line
               points={[[sef.hedef[0], 1.3, sef.hedef[2]], [k.hedef[0], 1.3, k.hedef[2]]]}
@@ -193,12 +196,10 @@ function Oda({ oda, secili, sec, gece }) {
         <planeGeometry args={[ODA, ODA]} />
         <meshStandardMaterial color={renk} transparent opacity={secili ? 0.5 : gece ? 0.3 : 0.32} />
       </mesh>
-      {/* Duvarlar: arka ve sol tam, sağ ve önde kapı boşluğu */}
-      <Duvar x={oda.x} z={oda.z - yar} uzunluk={ODA} renk={renk} />
-      <Duvar x={oda.x - yar} z={oda.z} uzunluk={ODA} renk={renk} dik />
-      <Duvar x={oda.x + yar} z={oda.z - yar / 2 - 0.5} uzunluk={yar - 1} renk={renk} dik />
-      <Duvar x={oda.x - yar / 2 - 0.6} z={oda.z + yar} uzunluk={yar - 1.2} renk={renk} />
-      <Duvar x={oda.x + yar / 2 + 0.6} z={oda.z + yar} uzunluk={yar - 1.2} renk={renk} />
+      {/* Duvarlar yerlesim.js'teki listeden: arka ve sol tam, sağ ve önde kapı boşluğu */}
+      {oda.duvarlar.map((d, i) => (
+        <Duvar key={i} x={d.x} z={d.z} uzunluk={d.uzunluk} renk={renk} dik={d.dik} />
+      ))}
 
       {oda.masalar.map((m, i) => (
         <Masa key={i} x={m.x} z={m.z} sef={m.sef} gece={gece} />

@@ -7,18 +7,28 @@ const fs = require("fs");
 const path = require("path");
 
 const KOK = path.resolve(__dirname, "..");
+// Testler gerçek veriyi kirletmesin diye veri klasörü ve ayar dosyası ortam değişkeniyle seçilebilir.
+const VERI = process.env.OFIS_VERI ? path.resolve(process.env.OFIS_VERI) : path.join(KOK, "ofis", "veri");
 const YOL = {
   kok: KOK,
-  ayarlar: path.join(KOK, "kurallar", "ayarlar.json"),
+  ayarlar: process.env.OFIS_AYARLAR ? path.resolve(process.env.OFIS_AYARLAR) : path.join(KOK, "kurallar", "ayarlar.json"),
   departmanlar: path.join(KOK, "departmanlar"),
   arsiv: path.join(KOK, "arsiv"),
   raporlar: path.join(KOK, "raporlar"),
   ajanlar: path.join(KOK, ".claude", "agents"),
-  veri: path.join(KOK, "ofis", "veri"),
-  olaylar: path.join(KOK, "ofis", "veri", "olaylar.jsonl"),
-  limit: path.join(KOK, "ofis", "veri", "limit.json"),
-  mesajlar: path.join(KOK, "ofis", "veri", "ekran-mesajlari.jsonl"),
+  veri: VERI,
+  olaylar: path.join(VERI, "olaylar.jsonl"),
+  olaylarEski: path.join(VERI, "olaylar.1.jsonl"), // döndürülmüş eski olay dosyası (tek kopya)
+  limit: path.join(VERI, "limit.json"),
+  mesajlar: path.join(VERI, "ekran-mesajlari.jsonl"),
+  kilit: path.join(VERI, ".kilit"),
 };
+
+// Sınır denetiminin zamanlama ayarları.
+const REZERV_DK = 2; // izin verilen ama SubagentStart'ı gelmemiş Agent isteği bu kadar dakika yer tutar
+const KILIT_BEKLE_MS = 2000; // kilit için en çok bu kadar beklenir
+const KILIT_BAYAT_MS = 5000; // bu süreden eski kilit klasörü kırılır
+const OLAY_ESIK_BAYT = 5 * 1024 * 1024; // olay dosyası bu boyutu geçince döndürülür
 
 const VARSAYILAN_AYAR = {
   limitDikkat: 70,
@@ -27,6 +37,7 @@ const VARSAYILAN_AYAR = {
   durduruldu: false,
   varsayilanModel: "haiku",
   gorunum: "izometrik",
+  guncellemeKontrolu: true, // false ise GitHub'a hiç istek atılmaz ve güncelleme şeridi çıkmaz
 };
 
 const GENEL_AJANLAR = ["isci-haiku", "isci-haiku-dikkatli", "isci-sonnet", "ara-sef"];
@@ -34,6 +45,8 @@ const ESYALAR = ["bitki", "tahta", "kanepe", "harita", "ekran", "kahve"];
 const MODELLER = ["haiku", "sonnet"];
 const EFORLAR = ["low", "medium", "high"];
 const AJAN_ARACLARI = ["Agent", "Task"]; // eski ve yeni ad
+// Departman ajanına verilebilecek araçlar. Komut çalıştıran araçlar (Bash, PowerShell) yoktur.
+const DEPARTMAN_ARACLARI = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch", "NotebookEdit"];
 
 function jsonOku(dosya, yedek) {
   try {
@@ -75,6 +88,10 @@ function ayarDenetle(gelen) {
     if (["3d", "izometrik", "tepeden"].includes(gelen.gorunum)) a.gorunum = gelen.gorunum;
     else hatalar.push("gorunum 3d, izometrik ya da tepeden olmalı");
   }
+  if (gelen.guncellemeKontrolu !== undefined) {
+    if (typeof gelen.guncellemeKontrolu === "boolean") a.guncellemeKontrolu = gelen.guncellemeKontrolu;
+    else hatalar.push("guncellemeKontrolu true ya da false olmalı");
+  }
   if (a.limitDikkat >= a.limitDur) hatalar.push("dikkat eşiği dur eşiğinden küçük olmalı");
   return { ayar: a, hatalar };
 }
@@ -97,6 +114,8 @@ function departmanDenetle(id, d) {
   if (d.araclar !== undefined) {
     if (!Array.isArray(d.araclar)) h.push("araclar liste olmalı");
     else if (d.araclar.some((x) => AJAN_ARACLARI.includes(x))) h.push("araclar içinde Agent/Task olamaz (departman ajan başlatamaz)");
+    else if (d.araclar.some((x) => !DEPARTMAN_ARACLARI.includes(x)))
+      h.push("araclar yalnız şunlardan olabilir: " + DEPARTMAN_ARACLARI.join(", ") + " (Bash ve PowerShell departman ajanına verilemez)");
   }
   const c = d.calisma || {};
   if (!["istenince", "gunluk"].includes(c.tur)) h.push("calisma.tur istenince ya da gunluk olmalı");
@@ -188,37 +207,121 @@ function kararVer(limit, ayar, eskiDakika = 15) {
 
 // ---------- Olaylar ----------
 
-function olayYaz(olay) {
-  veriKlasoru();
-  fs.appendFileSync(YOL.olaylar, JSON.stringify(olay) + "\n");
+// ---------- Kilit ----------
+
+// Kilit bir klasördür: mkdir atomiktir, iki süreç aynı anda oluşturamaz.
+// Aynı süreçte iç içe çağrılırsa kilidi yeniden almaya çalışmaz (kendini kilitlemesin).
+const KILIT_ALINAMADI = Symbol("kilit-alinamadi");
+let kilitTutuluyor = false;
+
+function bekle(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-// Dosyanın sonundan en fazla `bayt` kadarını okur (dosya büyüse de hızlı kalır).
-function sonOlaylar(bayt = 512 * 1024) {
+// Bayat (KILIT_BAYAT_MS'den eski) kilidi kırar. Kilit kalktıysa da true döner ki hemen yeniden denensin.
+function bayatKilidiKir() {
+  try {
+    if (Date.now() - fs.statSync(YOL.kilit).mtimeMs <= KILIT_BAYAT_MS) return false;
+  } catch {
+    return true;
+  }
+  try { fs.rmdirSync(YOL.kilit); } catch {}
+  return true;
+}
+
+// `is` işlevini kilit altında çalıştırır ve sonucunu döndürür.
+// En çok KILIT_BEKLE_MS bekler; alınamazsa KILIT_ALINAMADI döner ve `is` çalışmaz.
+function kilitliCalistir(is) {
+  if (kilitTutuluyor) return is();
+  veriKlasoru();
+  const bitis = Date.now() + KILIT_BEKLE_MS;
+  for (;;) {
+    try {
+      fs.mkdirSync(YOL.kilit);
+      break;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      if (bayatKilidiKir()) continue;
+      if (Date.now() >= bitis) return KILIT_ALINAMADI;
+      bekle(15 + Math.floor(Math.random() * 25));
+    }
+  }
+  kilitTutuluyor = true;
+  try {
+    return is();
+  } finally {
+    kilitTutuluyor = false;
+    try { fs.rmdirSync(YOL.kilit); } catch {}
+  }
+}
+
+// ---------- Olaylar ----------
+
+// Olay dosyası eşiği aşmışsa tek eski kopya olarak döndürür (önceki kopya yerine geçer).
+function olayDosyasiniDondur() {
+  try {
+    if (fs.statSync(YOL.olaylar).size > OLAY_ESIK_BAYT) fs.renameSync(YOL.olaylar, YOL.olaylarEski);
+  } catch {}
+}
+
+function olayEkle(satir) {
+  olayDosyasiniDondur();
+  fs.appendFileSync(YOL.olaylar, satir);
+}
+
+function olayYaz(olay) {
+  veriKlasoru();
+  const satir = JSON.stringify(olay) + "\n";
+  // Kilit alınamazsa olay yine de yazılır (ikinci kez beklemeden); olay günlüğü tek başına karar vermez.
+  if (kilitliCalistir(() => olayEkle(satir)) === KILIT_ALINAMADI) olayEkle(satir);
+}
+
+// Kilidi beklemeden yazar. Kilit alınamadığında, kararın kendisi zaten reddedildiğinde kullanılır.
+function olayYazKilitsiz(olay) {
+  veriKlasoru();
+  olayEkle(JSON.stringify(olay) + "\n");
+}
+
+// Dosyanın sonundan en fazla `bayt` kadarını metin olarak okur. Kırpıldıysa ilk yarım satırı atar.
+function dosyaSonu(dosya, bayt) {
   let fd;
   try {
-    fd = fs.openSync(YOL.olaylar, "r");
+    fd = fs.openSync(dosya, "r");
     const boyut = fs.fstatSync(fd).size;
     const bas = Math.max(0, boyut - bayt);
     const tampon = Buffer.alloc(boyut - bas);
     fs.readSync(fd, tampon, 0, tampon.length, bas);
-    let satirlar = tampon.toString("utf-8").split("\n");
-    if (bas > 0) satirlar = satirlar.slice(1);
-    return satirlar.filter(Boolean).map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
+    let metin = tampon.toString("utf-8");
+    if (bas > 0) metin = metin.slice(metin.indexOf("\n") + 1);
+    return metin;
   } catch {
-    return [];
+    return "";
   } finally {
     if (fd !== undefined) try { fs.closeSync(fd); } catch {}
   }
 }
 
+// Dosyanın sonundan en fazla `bayt` kadarını okur (dosya büyüse de hızlı kalır).
+// Güncel dosya kısaysa eski (döndürülmüş) dosyanın sonundan kalanı tamamlar; aktif ajan bilgisi kaybolmaz.
+function sonOlaylar(bayt = 512 * 1024) {
+  const yeni = dosyaSonu(YOL.olaylar, bayt);
+  const kalan = bayt - Buffer.byteLength(yeni);
+  const eski = kalan > 0 ? dosyaSonu(YOL.olaylarEski, kalan) : "";
+  const metin = eski && !eski.endsWith("\n") ? eski + "\n" + yeni : eski + yeni;
+  return metin.split("\n").filter(Boolean).map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
+}
+
 // Olaylardan ofisin anlık durumunu çıkarır: oturumlar (şefler) ve çalışanlar.
 const UNUTMA_DK = 60; // bu kadar sessiz kalan ajan "kayıp" sayılır
 
+// Olaylardan ofisin anlık durumunu çıkarır: oturumlar (şefler), çalışanlar ve ayrılmış yerler.
+// Ayrılmış yer: izin verilmiş ama SubagentStart'ı henüz gelmemiş Agent isteği (REZERV_DK dakika geçerli).
+// SubagentStart gelince ayrılmış yer o ajana dönüşür; böylece aynı istek iki kez sayılmaz.
 function durumuCikar(olaylar, simdi = Date.now()) {
   const oturumlar = {};
   const ajanlar = {};
-  const bekleyenDepartman = {}; // oturum → Agent çağrısından gelen sıradaki departman bilgisi
+  const rezervler = {}; // oturum → ayrılmış yerler (kendi kuyruğu)
+  const rezervSuresi = REZERV_DK * 60000;
   for (const o of olaylar) {
     const sid = o.session_id || "bilinmiyor";
     const ot = (oturumlar[sid] = oturumlar[sid] || { id: sid, durum: "bosta", sonIs: "", son: o.ts, cwd: o.cwd });
@@ -237,8 +340,9 @@ function durumuCikar(olaylar, simdi = Date.now()) {
       case "PreToolUse":
         if (!o.agent_id) {
           ot.durum = "calisiyor"; ot.sonIs = ozet(o);
-          if (AJAN_ARACLARI.includes(o.tool_name)) {
-            (bekleyenDepartman[sid] = bekleyenDepartman[sid] || []).push({ departman: o.departman, tip: o.subagent_type });
+          // Reddedilen istek yer ayırmaz; yalnız izin verilen Agent isteği ayrılmış yer olur.
+          if (AJAN_ARACLARI.includes(o.tool_name) && !o.reddedildi) {
+            (rezervler[sid] = rezervler[sid] || []).push({ ts: o.ts, departman: o.departman, tip: o.subagent_type });
           }
         }
         break;
@@ -246,12 +350,23 @@ function durumuCikar(olaylar, simdi = Date.now()) {
         if (!o.agent_id) ot.durum = "bekliyor";
         break;
       case "Stop": ot.durum = "bosta"; ot.sonIs = "işi bitirdi"; break;
-      case "SessionEnd": ot.durum = "kapandi"; break;
+      case "SessionEnd": {
+        // Oturum kapandıysa onun ajanları ve ayrılmış yerleri de kapanır (hayalet ajan kalmaz).
+        ot.durum = "kapandi";
+        delete rezervler[sid];
+        for (const a of Object.values(ajanlar)) {
+          if (a.oturum === sid && (a.durum === "calisiyor" || a.durum === "bekliyor")) a.durum = "kapandi";
+        }
+        break;
+      }
       case "SubagentStart": {
         const tip = o.agent_type || "";
-        const kuyruk = bekleyenDepartman[sid] || [];
-        const i = kuyruk.findIndex((k) => !k.tip || k.tip === tip);
+        const kuyruk = (rezervler[sid] || []).filter((r) => o.ts - r.ts <= rezervSuresi);
+        // Önce tipi tutan yer aranır; tip eşleşmezse en eski yer bu ajana aittir.
+        let i = kuyruk.findIndex((k) => !k.tip || k.tip === tip);
+        if (i < 0 && kuyruk.length) i = 0;
         const es = i >= 0 ? kuyruk.splice(i, 1)[0] : null;
+        rezervler[sid] = kuyruk;
         let departman = tip.startsWith("dep-") ? tip.slice(4) : (es && es.departman) || "genel";
         ajanlar[o.agent_id] = { id: o.agent_id, oturum: sid, tip, departman, durum: "calisiyor", sonIs: "göreve başladı", basladi: o.ts, son: o.ts };
         break;
@@ -267,11 +382,18 @@ function durumuCikar(olaylar, simdi = Date.now()) {
   for (const a of Object.values(ajanlar)) {
     if ((a.durum === "calisiyor" || a.durum === "bekliyor") && simdi - a.son > UNUTMA_DK * 60000) a.durum = "kayip";
   }
-  return { oturumlar: Object.values(oturumlar), ajanlar: Object.values(ajanlar) };
+  // Hâlâ geçerli (süresi dolmamış) ayrılmış yerler.
+  let ayrilmisYer = 0;
+  for (const kuyruk of Object.values(rezervler)) {
+    ayrilmisYer += kuyruk.filter((r) => simdi - r.ts <= rezervSuresi).length;
+  }
+  return { oturumlar: Object.values(oturumlar), ajanlar: Object.values(ajanlar), ayrilmisYer };
 }
 
+// Aynı anda çalışan sayısı: çalışan + bekleyen ajanlar + ayrılmış yerler (tüm oturumlar).
 function aktifAjanSayisi(simdi = Date.now()) {
-  return durumuCikar(sonOlaylar(), simdi).ajanlar.filter((a) => a.durum === "calisiyor" || a.durum === "bekliyor").length;
+  const d = durumuCikar(sonOlaylar(), simdi);
+  return d.ajanlar.filter((a) => a.durum === "calisiyor" || a.durum === "bekliyor").length + d.ayrilmisYer;
 }
 
 function ozet(o) {
@@ -308,10 +430,11 @@ function ekranMesajlariniAl() {
 }
 
 module.exports = {
-  YOL, GENEL_AJANLAR, ESYALAR, AJAN_ARACLARI,
+  YOL, GENEL_AJANLAR, ESYALAR, AJAN_ARACLARI, DEPARTMAN_ARACLARI,
   jsonOku, ayarlariOku, ayarDenetle, ayarlariYaz,
   departmanlariOku, departmanDenetle, dolapListesi,
   limitiOku, kararVer,
-  olayYaz, sonOlaylar, durumuCikar, aktifAjanSayisi,
+  kilitliCalistir, KILIT_ALINAMADI,
+  olayYaz, olayYazKilitsiz, sonOlaylar, durumuCikar, aktifAjanSayisi,
   ekranMesajiYaz, ekranMesajlariniAl,
 };

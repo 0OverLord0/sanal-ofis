@@ -24,6 +24,10 @@ görselleştirildiği ve sınırlarının ekrandan ayarlandığı sistem.
 Kurulum: [`KUR.md`](KUR.md) · Claude için rehber: [`REHBER.md`](REHBER.md) ·
 Kurallar: [`kurallar/`](kurallar/)
 
+Gereksinimler: macOS ya da Windows 10/11, Node.js 20 veya üstü, ücretli
+Claude planı (Pro ya da Max) ve Claude Code. Testler: `npm test`
+(Node'un yerleşik test çalıştırıcısı; `test/` klasörünü çalıştırır).
+
 ## Klasörler
 
 | Klasör / dosya | Ne |
@@ -44,6 +48,16 @@ yazar. Ofis sunucusu bu dosyayı, departman tanımlarını ve limit bilgisini ok
 tarayıcıya canlı gönderir. Yeni ajan başlatma isteği aynı kancada sınırlara göre
 denetlenir; sınır doluysa ya da DUR basılıysa istek reddedilir. Ofis yalnızca bu
 bilgisayardan açılır (127.0.0.1) ve limit harcamaz.
+
+## Güncelleme
+
+Ofis açılınca GitHub'daki son sürüme bakar; yeni sürüm varsa ekranın üstünde ince
+bir şerit çıkar. Şerit yalnızca haber verir, hiçbir şeyi indirmez ya da güncellemez.
+Güncellemek için `git pull`, ardından `npm run kur`. Kapatmak için şeritteki ×
+düğmesine basın (o sürüm için bir daha çıkmaz) ya da Sınırlar sekmesindeki "Sürüm
+güncellemelerini kontrol et" kutusunu kaldırın; isterseniz `kurallar/ayarlar.json`
+içine `"guncellemeKontrolu": false` de yazabilirsiniz. Gizlilik: günde en çok bir kez
+GitHub'a bağlanılır, GitHub IP adresinizi görür, başka veri gönderilmez.
 
 ---
 
@@ -68,4 +82,15 @@ and have their limits set from the screen.
   ask first.
 
 Setup: `KUR.md` (Turkish, English summary at the end). Guide for Claude:
-`GUIDE.en.md`. Requirements: macOS, Node 20+, Claude Code with a Pro/Max plan.
+`GUIDE.en.md`. Requirements: macOS or Windows 10/11, Node 20+, Claude Code with a
+Pro/Max plan. Tests: `npm test` (Node's built-in test runner on `test/`).
+
+## Updates
+
+When the office opens it checks GitHub for the latest release at most once a day. If a
+newer version exists, a thin strip appears at the top of the screen. The strip only
+tells you; it does not download, run or install anything. To update, run `git pull`
+and then `npm run kur`. Close the strip with the × button (it won't come back for that
+version), or uncheck "Sürüm güncellemelerini kontrol et" in the Sınırlar tab, or set
+`"guncellemeKontrolu": false` in `kurallar/ayarlar.json`. Privacy: the office contacts
+GitHub at most once a day; GitHub sees your IP address, and no other data is sent.

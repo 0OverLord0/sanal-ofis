@@ -1,12 +1,20 @@
 #!/usr/bin/env node
-// Günlük çalışan departmanları Mac'in zamanlayıcısına (launchd) kurar.
-// Her günlük departman için ~/Library/LaunchAgents/com.sanalofis.<ad>.plist yazar.
-// Görev saatinde: claude -p "<departmanın günlük işi>" bu klasörde çalışır.
-// Mac o saatte kapalı ya da uykudaysa iş, Mac açıldığında bir kez çalışır.
+// Günlük çalışan departmanları işletim sisteminin zamanlayıcısına kurar.
+//   Mac:     launchd. ~/Library/LaunchAgents/com.sanalofis.<id>.plist yazılır.
+//   Windows: Görev Zamanlayıcı (schtasks). Görev adı SanalOfis-<id>.
+// Her görev yalnızca şunu çalıştırır:  <node> ofis/zamanli-calistir.js <id>
+// Görev metni departman.json'dan zamanli-calistir.js tarafından okunur; burada
+// ya da zamanlayıcının komut satırında görünmez.
 //
-// Kullanım: node ofis/zamanla.js          (listele, değiştirmeden göster)
-//           node ofis/zamanla.js --kur    (kur / güncelle)
-//           node ofis/zamanla.js --kaldir (hepsini kaldır)
+// Kullanım: node ofis/zamanla.js                 (listele, hiçbir şey değiştirmez)
+//           node ofis/zamanla.js --kur           (kur / güncelle)
+//           node ofis/zamanla.js --kaldir        (ofis görevlerinin hepsini kaldır)
+//           node ofis/zamanla.js --kur --kuru    (yazmadan, ne yapacağını göster)
+//
+// Zamanlama saatinde bilgisayar kapalıysa o günkü iş ÇALIŞMAZ.
+//   Mac: launchd yalnızca uykudan uyanınca telafi eder; tam kapalıyken atlanır.
+//   Windows: schtasks bu betikte kaçırılan görevi sonra çalıştırma ayarını açmaz
+//   (o ayar yalnızca görev XML'inde ya da Görev Zamanlayıcı arayüzünde var).
 // Yeni zamanlanmış iş eklemek kullanıcı onayı ister (kurallar/onaylar.md madde 9).
 "use strict";
 
@@ -18,27 +26,23 @@ const c = require(path.join(__dirname, "cekirdek.js"));
 
 const kur = process.argv.includes("--kur");
 const kaldir = process.argv.includes("--kaldir");
+const kuru = process.argv.includes("--kuru");
+const ZAMANLI = path.join(__dirname, "zamanli-calistir.js");
 const LA = path.join(os.homedir(), "Library", "LaunchAgents");
 const ON = "com.sanalofis.";
+const TN = "SanalOfis-";
+const platform = process.platform;
 
-if (process.platform !== "darwin") {
-  console.log("Bu betik yalnızca Mac'te çalışır (launchd). Şu an: " + process.platform);
-  if (kur || kaldir) process.exit(1);
+if ((kur || kaldir) && platform !== "darwin" && platform !== "win32") {
+  console.error("Zamanlama yalnızca Mac (launchd) ve Windows (Görev Zamanlayıcı) için. Şu an: " + platform);
+  process.exit(1);
 }
 
 const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function claudeYolu() {
-  try { return execFileSync("/bin/zsh", ["-lc", "command -v claude"], { encoding: "utf-8" }).trim(); } catch { return "claude"; }
-}
-
-function plist(d, claude) {
+// Mac: node'un tam yolu ve betik ayrı ayrı ProgramArguments olarak yazılır.
+function plist(d) {
   const [saat, dakika] = d.calisma.saat.split(":").map(Number);
-  const istem =
-    `DURUM.md ve kurallar/orkestrasyon.md dosyalarını oku. Bu zamanlanmış günlük iştir. ` +
-    `Limit oku (node .claude/skills/sef/limit.js); DUR ise hiçbir şey başlatma, DURUM.md'ye not düş ve bitir. ` +
-    `Değilse dep-${d.id} ajanına şu görevi DEPARTMAN: ${d.id} başlıklı tarifle ver: ${d.calisma.gorev} ` +
-    `Sonucu raporlar/${d.id}/ altına yazdır, DURUM.md'yi güncelle. Onay gerektiren hiçbir iş yapma.`;
   const gunluk = path.join(c.YOL.veri, `zamanli-${d.id}.log`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -48,8 +52,9 @@ function plist(d, claude) {
   <key>WorkingDirectory</key><string>${xml(c.YOL.kok)}</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/zsh</string><string>-lc</string>
-    <string>${xml(`"${claude}" -p ${JSON.stringify(istem)} --allowedTools "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Agent,Bash(node .claude/skills/sef/limit.js)"`)}</string>
+    <string>${xml(process.execPath)}</string>
+    <string>${xml(ZAMANLI)}</string>
+    <string>${xml(d.id)}</string>
   </array>
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>${saat}</integer><key>Minute</key><integer>${dakika}</integer></dict>
@@ -60,36 +65,96 @@ function plist(d, claude) {
 `;
 }
 
+// Windows: /TR değeri tırnaklı node yolu, tırnaklı betik yolu ve id'den oluşur.
+// execFileSync argümanları kendisi tırnaklar; kabuk yoktur.
+function gorevArgumanlari(d) {
+  const [saat, dakika] = d.calisma.saat.split(":");
+  const tr = `"${process.execPath}" "${ZAMANLI}" ${d.id}`;
+  return ["/Create", "/SC", "DAILY", "/TN", TN + d.id, "/ST", `${saat}:${dakika}`, "/TR", tr, "/F"];
+}
+
+function windowsGorevleri() {
+  let cikti = "";
+  try { cikti = execFileSync("schtasks", ["/Query", "/FO", "CSV", "/NH"], { encoding: "utf-8" }); } catch { return []; }
+  const ad = new Set();
+  for (const satir of cikti.split(/\r?\n/)) {
+    const m = /^"\\?(SanalOfis-[a-z0-9-]+)"/.exec(satir);
+    if (m) ad.add(m[1]);
+  }
+  return [...ad];
+}
+
+function mevcutMac() {
+  return fs.existsSync(LA) ? fs.readdirSync(LA).filter((f) => f.startsWith(ON)) : [];
+}
+
 const gunlukler = c.departmanlariOku().filter((d) => !d.hatalar.length && d.calisma && d.calisma.tur === "gunluk");
-const mevcut = fs.existsSync(LA) ? fs.readdirSync(LA).filter((f) => f.startsWith(ON)) : [];
 
 if (kaldir) {
-  for (const f of mevcut) {
-    try { execFileSync("launchctl", ["unload", path.join(LA, f)]); } catch {}
-    fs.unlinkSync(path.join(LA, f));
-    console.log("KALDIRILDI " + f);
+  if (platform === "darwin") {
+    for (const f of mevcutMac()) {
+      if (kuru) { console.log(`KURU: launchctl unload ${f}; sil`); continue; }
+      try { execFileSync("launchctl", ["unload", path.join(LA, f)]); } catch {}
+      fs.unlinkSync(path.join(LA, f));
+      console.log("KALDIRILDI " + f);
+    }
+  } else {
+    for (const ad of windowsGorevleri()) {
+      if (kuru) { console.log(`KURU: schtasks /Delete /TN ${ad} /F`); continue; }
+      execFileSync("schtasks", ["/Delete", "/TN", ad, "/F"]);
+      console.log("KALDIRILDI " + ad);
+    }
   }
   process.exit(0);
 }
 
-if (!gunlukler.length) console.log("Günlük çalışan departman yok.");
-const claude = kur ? claudeYolu() : "claude";
-for (const d of gunlukler) {
-  const dosya = path.join(LA, `${ON}${d.id}.plist`);
-  if (!kur) { console.log(`GÜNLÜK ${d.id}: her gün ${d.calisma.saat} → ${d.calisma.gorev}`); continue; }
-  fs.mkdirSync(LA, { recursive: true });
-  try { execFileSync("launchctl", ["unload", dosya], { stdio: "ignore" }); } catch {}
-  fs.writeFileSync(dosya, plist(d, claude));
-  execFileSync("launchctl", ["load", dosya]);
-  console.log(`KURULDU ${d.id}: her gün ${d.calisma.saat}`);
+if (!kur) {
+  if (!gunlukler.length) console.log("Günlük çalışan departman yok.");
+  for (const d of gunlukler) console.log(`GÜNLÜK ${d.id}: her gün ${d.calisma.saat} → ${d.calisma.gorev}`);
+  if (platform === "darwin") console.log("Mevcut zamanlamalar: " + (mevcutMac().join(", ") || "yok"));
+  else if (platform === "win32") console.log("Mevcut zamanlamalar: " + (windowsGorevleri().join(", ") || "yok"));
+  process.exit(0);
 }
-// Artık günlük olmayan departmanların zamanlamasını kaldır.
-if (kur) {
+
+if (!gunlukler.length) console.log("Günlük çalışan departman yok.");
+
+if (platform === "darwin") {
+  const dizin = LA;
   const ad = new Set(gunlukler.map((d) => `${ON}${d.id}.plist`));
-  for (const f of mevcut) {
+  for (const d of gunlukler) {
+    const dosya = path.join(dizin, `${ON}${d.id}.plist`);
+    if (kuru) {
+      console.log(`KURU: ${dosya} → ProgramArguments: ${process.execPath} ${ZAMANLI} ${d.id}; her gün ${d.calisma.saat}`);
+      continue;
+    }
+    fs.mkdirSync(dizin, { recursive: true });
+    try { execFileSync("launchctl", ["unload", dosya], { stdio: "ignore" }); } catch {}
+    fs.writeFileSync(dosya, plist(d));
+    execFileSync("launchctl", ["load", dosya]);
+    console.log(`KURULDU ${d.id}: her gün ${d.calisma.saat}`);
+  }
+  for (const f of mevcutMac()) {
     if (ad.has(f)) continue;
-    try { execFileSync("launchctl", ["unload", path.join(LA, f)]); } catch {}
-    fs.unlinkSync(path.join(LA, f));
+    if (kuru) { console.log(`KURU: ${f} kaldırılır`); continue; }
+    try { execFileSync("launchctl", ["unload", path.join(dizin, f)]); } catch {}
+    fs.unlinkSync(path.join(dizin, f));
     console.log("KALDIRILDI " + f);
+  }
+} else {
+  const ad = new Set(gunlukler.map((d) => TN + d.id));
+  for (const d of gunlukler) {
+    const args = gorevArgumanlari(d);
+    if (kuru) {
+      console.log("KURU: schtasks " + args.map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a)).join(" "));
+      continue;
+    }
+    execFileSync("schtasks", args);
+    console.log(`KURULDU ${d.id}: her gün ${d.calisma.saat}`);
+  }
+  for (const g of windowsGorevleri()) {
+    if (ad.has(g)) continue;
+    if (kuru) { console.log(`KURU: schtasks /Delete /TN ${g} /F`); continue; }
+    execFileSync("schtasks", ["/Delete", "/TN", g, "/F"]);
+    console.log("KALDIRILDI " + g);
   }
 }

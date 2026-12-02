@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import Ofis from "./Ofis.jsx";
 import { DURUM_AD, DURUM_RENK, KARAR_RENK } from "./renkler.js";
+import { sesAyarla } from "./ses.js";
 
 const GORUNUMLER = [
   ["3d", "3D"],
@@ -22,9 +23,12 @@ export default function App() {
   const [secili, setSecili] = useState(null);
   const [panel, setPanel] = useState(() => bellek("panel", "sinirlar"));
   const [panelAcik, setPanelAcik] = useState(() => bellek("panelAcik", true));
+  const [kapatilanSurum, setKapatilanSurum] = useState(null); // bu oturumda kapatılan güncelleme sürümü
   const [gorunum, setGorunum] = useState(null);
   const [tema, setTema] = useState(() => bellek("tema", "oto"));
   const [saat, setSaat] = useState(() => new Date().getHours());
+  const [sesAcik, setSesAcik] = useState(() => bellek("ses", true));
+  useEffect(() => { hatirla("ses", sesAcik); sesAyarla(sesAcik); }, [sesAcik]);
   useEffect(() => { const z = setInterval(() => setSaat(new Date().getHours()), 60000); return () => clearInterval(z); }, []);
   useEffect(() => hatirla("tema", tema), [tema]);
   const gece = tema === "gece" || (tema === "oto" && (saat < 7 || saat >= 19));
@@ -46,6 +50,14 @@ export default function App() {
 
   if (!durum) return <div className="yukleniyor">Ofis açılıyor…</div>;
   const aktifGorunum = gorunum || durum.ayar.gorunum || "izometrik";
+  // Güncelleme şeridi: yeni sürüm varsa ve bu sürüm kapatılmamışsa gösterilir.
+  const guncelleme = durum.guncelleme && durum.guncelleme.surum !== kapatilanSurum && !guncellemeKapatildi(durum.guncelleme.surum)
+    ? durum.guncelleme : null;
+
+  const guncellemeKapat = () => {
+    setKapatilanSurum(guncelleme.surum);
+    try { localStorage.setItem("guncelleme-" + guncelleme.surum, "kapatildi"); } catch {}
+  };
 
   const gorunumSec = (g) => {
     setGorunum(g);
@@ -58,13 +70,14 @@ export default function App() {
   };
 
   return (
-    <div className={"ekran" + (gece ? " gece" : " gunduz")}>
+    <div className={"ekran" + (gece ? " gece" : " gunduz") + (guncelleme ? " guncelleme-var" : "")}>
       <Canvas dpr={[1, 1.5]} className="tuval" gl={{ antialias: true }}>
         <color attach="background" args={[gece ? "#0b0e16" : "#e9eef5"]} />
         <Ofis durum={durum} gorunum={aktifGorunum} secili={secili} sec={sec} gece={gece} />
       </Canvas>
 
-      <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} tema={tema} setTema={setTema} />
+      {guncelleme && <GuncellemeSeridi guncelleme={guncelleme} kapat={guncellemeKapat} />}
+      <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} tema={tema} setTema={setTema} sesAcik={sesAcik} setSesAcik={setSesAcik} />
 
       {durum.departmanlar.length === 0 && (
         <div className="bos-ofis">
@@ -96,6 +109,21 @@ export default function App() {
   );
 }
 
+function guncellemeKapatildi(surum) {
+  try { return localStorage.getItem("guncelleme-" + surum) === "kapatildi"; } catch { return false; }
+}
+
+// Üstteki ince şerit. Yalnızca haber verir; güncellemeyi kendisi yapmaz.
+function GuncellemeSeridi({ guncelleme, kapat }) {
+  return (
+    <div className="guncelleme-serit" role="status">
+      <span>Yeni sürüm var (v{guncelleme.surum}). Güncellemek için: <code>git pull</code> ardından <code>npm run kur</code></span>
+      {guncelleme.adres && <a href={guncelleme.adres} target="_blank" rel="noopener noreferrer">Neler değişti</a>}
+      <button className="guncelleme-kapat" title="Kapat" aria-label="Kapat" onClick={kapat}>×</button>
+    </div>
+  );
+}
+
 async function ayarGonder(degisiklik) {
   const r = await fetch("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(degisiklik) });
   const j = await r.json().catch(() => ({}));
@@ -105,7 +133,7 @@ async function ayarGonder(degisiklik) {
 
 const TEMALAR = [["gunduz", "☀", "Gündüz"], ["gece", "☾", "Gece"], ["oto", "Oto", "Saate göre: 07-19 gündüz"]];
 
-function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema }) {
+function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema, sesAcik, setSesAcik }) {
   const { karar, limit } = durum;
   const calisan = durum.ajanlar.filter((a) => a.durum === "calisiyor" || a.durum === "bekliyor").length;
   return (
@@ -122,6 +150,7 @@ function UstSerit({ durum, bagli, gorunum, gorunumSec, tema, setTema }) {
         {TEMALAR.map(([k, ad, ipucu]) => (
           <button key={k} title={ipucu} className={tema === k ? "secili" : ""} onClick={() => setTema(k)}>{ad}</button>
         ))}
+        <button title={sesAcik ? "Sesi kapat" : "Sesi aç"} onClick={() => setSesAcik(!sesAcik)}>{sesAcik ? "🔊" : "🔇"}</button>
       </div>
       <div className="gorunum-sec">
         {GORUNUMLER.map(([k, ad]) => (
@@ -165,6 +194,9 @@ function Sinirlar({ durum }) {
   const durToggle = async () => {
     try { await ayarGonder({ durduruldu: !durum.ayar.durduruldu }); setMesaj(""); } catch (e) { setMesaj(e.message); }
   };
+  const guncellemeToggle = async (e) => {
+    try { await ayarGonder({ guncellemeKontrolu: e.target.checked }); setMesaj(""); } catch (err) { setMesaj(err.message); }
+  };
   const notGonder = async () => {
     if (!not.trim()) return;
     await fetch("/api/not", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metin: not }) });
@@ -193,6 +225,12 @@ function Sinirlar({ durum }) {
         aciklama="Aşılınca yeni ajan başlatılamaz." />
 
       <button className="kaydet" disabled={!degisti} onClick={kaydet}>Sınırları kaydet</button>
+
+      <label className="onay-kutusu">
+        <input type="checkbox" checked={durum.ayar.guncellemeKontrolu !== false} onChange={guncellemeToggle} />
+        Sürüm güncellemelerini kontrol et
+      </label>
+      <p className="ipucu">Açıksa ofis açılınca GitHub'a günde en çok bir kez bakar ve yeni sürüm varsa üstte haber verir. Hiçbir şey indirmez.</p>
 
       <div className="not-kutu">
         <label>Şefe not bırak</label>
@@ -225,6 +263,7 @@ function OdaBilgi({ durum, secili, sec }) {
       <div>
         <p className="ipucu">Ofiste bir odaya ya da dolaba tıklayın.</p>
         <ul className="oda-liste">
+          <li onClick={() => sec("_mudurluk")}><span className="nokta" style={{ background: "#e0a43a" }} />Genel Müdürlük</li>
           {durum.departmanlar.map((d) => (
             <li key={d.id} onClick={() => sec(d.id)}><span className="nokta" style={{ background: d.gorunum?.renk || "#4f8cff" }} />{d.ad || d.id}</li>
           ))}
@@ -307,7 +346,7 @@ function Calisanlar({ durum, filtre }) {
 
 const OLAY_AD = {
   SessionStart: "oturum açıldı", SessionEnd: "oturum kapandı", UserPromptSubmit: "kullanıcı yazdı", PreToolUse: "",
-  PermissionRequest: "izin bekliyor", Notification: "bildirim", Stop: "şef işi bitirdi", SubagentStart: "göreve başladı", SubagentStop: "raporu verdi",
+  PermissionRequest: "izin bekliyor", Notification: "bildirim", Stop: "işi bitirdi", SubagentStart: "göreve başladı", SubagentStop: "raporu verdi",
 };
 
 function Akis({ durum }) {

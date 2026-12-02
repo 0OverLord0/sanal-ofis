@@ -74,6 +74,20 @@ code { background: #0c0f15; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .not-kutu textarea { background: #0c0f15; color: var(--yazi); border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px; font: inherit; resize: vertical; }
 .not-kutu button { align-self: flex-end; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--cizgi); background: none; }
 .mesaj { color: #9fe8c0; }
+.onay-kutusu { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; cursor: pointer; }
+.onay-kutusu input { accent-color: var(--vurgu); }
+
+/* Güncelleme şeridi: üstte ince bir satır. Var olduğunda üst çubuk ve yan panel aşağı kayar; üstüne binmez. */
+.guncelleme-serit {
+  position: absolute; top: 0; left: 0; right: 0; height: 30px; z-index: 2; display: flex; align-items: center; gap: 12px;
+  padding: 0 8px 0 14px; background: var(--vurgu); color: white; font-size: 12.5px;
+}
+.guncelleme-serit span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guncelleme-serit code { background: #0c1f4a66; color: white; }
+.guncelleme-serit a { color: white; font-weight: 600; white-space: nowrap; }
+.guncelleme-kapat { background: none; border: 0; color: white; font-size: 18px; line-height: 1; padding: 2px 8px; }
+.ekran.guncelleme-var .ust-serit { top: 42px; }
+.ekran.guncelleme-var .yan-panel { top: 100px; }
 
 .oda-liste, .dosyalar, .calisanlar, .akis { list-style: none; padding: 0; margin: 0; }
 .oda-liste li { padding: 7px 4px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 6px; }
@@ -107,6 +121,7 @@ code { background: #0c0f15; padding: 1px 5px; border-radius: 4px; font-size: 12p
 
 @media (max-width: 760px) {
   .yan-panel { width: calc(100% - 24px); top: auto; height: 45%; }
+  .ekran.guncelleme-var .yan-panel { top: auto; }
   .cubuk-zemin { width: 60px; }
 }
 .karakter-etiket.tepki { background: #ffd34d; color: #1b1b1f; font-weight: 700; font-size: 12px; }

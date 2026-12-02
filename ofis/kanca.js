@@ -3,12 +3,23 @@
 // ofis ekranı karakterleri buradan yürütür.
 // Ayrıca yeni ajan başlatma isteğini sınırlara göre denetler:
 //   - ekrandan DUR basılıysa ya da limit DUR eşiğindeyse reddeder,
-//   - aynı anda çalışan ajan sayısı sınıra ulaştıysa reddeder.
+//   - aynı anda çalışan ajan sayısı sınıra ulaştıysa reddeder (ayrılmış yerler dahil),
+// Claude'un sınır dosyasına ve ofis adresine komutla ya da WebFetch ile erişmesini engeller,
+// departman ajanlarının başka departmanın dolabına erişmesini engeller.
 // Hata olursa sessizce çıkar; Claude Code'un işini asla bozmaz.
 "use strict";
 
 const fs = require("fs");
 const path = require("path");
+
+// Sınır anahtarları: Bash/PowerShell komutunda bunlardan biri geçerse istek reddedilir.
+// Bu derinlemesine savunmadır, kusursuz değildir: komut kabuk değişkenleriyle ya da
+// başka bir adresle (ör. 0.0.0.0:4848, [::1]) yazılarak bu liste aşılabilir. Asıl güvence,
+// kurallar/ayarlar.json dosyasının yalnız kullanıcının ofis ekranından yazılmasıdır.
+const SINIR_ANAHTARLARI = ["ayarlar.json", "/api/ayarlar", "/api/not", "127.0.0.1:4848", "localhost:4848", "ofis/veri", "ofis\\veri"];
+const SINIR_MESAJI = "Sınırları yalnız kullanıcı ofis ekranından değiştirir; bu dosya ya da adrese Claude erişemez.";
+const DOLAP_ARACLARI = ["Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit"];
+const KILIT_MESAJI = "Ofis sınır kilidi alınamadı; birkaç saniye sonra tekrar dene.";
 
 function girdiOku() {
   try { return JSON.parse(fs.readFileSync(0, "utf-8") || "{}"); } catch { return {}; }
@@ -47,24 +58,17 @@ function main() {
     else if (ti.command) olay.girdi = kisalt(ti.command, 40);
     if (dosya && goreli(dosya).split(path.sep)[0] === "arsiv") olay.arsiv = true;
 
-    if (c.AJAN_ARACLARI.includes(g.tool_name)) {
-      const m = /DEPARTMAN:\s*([a-z0-9-]+)/i.exec(ti.prompt || "");
-      olay.departman = m ? m[1].toLowerCase() : null;
-      olay.subagent_type = ti.subagent_type || null;
-      const red = sinirDenetle(c);
-      if (red) {
-        olay.reddedildi = red;
-        c.olayYaz(olay);
-        process.stdout.write(JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: "PreToolUse",
-            permissionDecision: "deny",
-            permissionDecisionReason: red,
-          },
-        }));
-        return;
-      }
+    const red = preToolUseKarari(c, g, ti, olay);
+    if (red) {
+      process.stdout.write(JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: red,
+        },
+      }));
     }
+    return;
   } else if (olayAdi === "SubagentStop") {
     const son = String(g.last_assistant_message || "");
     const sonuc = /SONUÇ:\s*(başarılı|başarısız)/i.exec(son);
@@ -78,6 +82,32 @@ function main() {
   c.olayYaz(olay);
 }
 
+// PreToolUse kararını verir ve olayı yazar. Dönüş: reddetme gerekçesi ya da null (izin).
+function preToolUseKarari(c, g, ti, olay) {
+  const red = aracRedDenetle(c, g, ti);
+  if (red || !c.AJAN_ARACLARI.includes(g.tool_name)) {
+    if (red) olay.reddedildi = red;
+    c.olayYaz(olay);
+    return red;
+  }
+
+  const m = /DEPARTMAN:\s*([a-z0-9-]+)/i.exec(ti.prompt || "");
+  olay.departman = m ? m[1].toLowerCase() : null;
+  olay.subagent_type = ti.subagent_type || null;
+  // Denetim ve yazma tek kilit altında: eşzamanlı istekler birbirinin yerini görmeden geçmez.
+  // İzin verilen istek burada ayrılmış yer olarak yazılır; reddedilen istek yer ayırmaz.
+  const sonuc = c.kilitliCalistir(() => {
+    const r = sinirDenetle(c);
+    if (r) olay.reddedildi = r;
+    c.olayYaz(olay);
+    return r;
+  });
+  if (sonuc !== c.KILIT_ALINAMADI) return sonuc;
+  olay.reddedildi = KILIT_MESAJI;
+  c.olayYazKilitsiz(olay); // kilit zaten alınamadı; yeniden beklemeden yaz
+  return KILIT_MESAJI;
+}
+
 function sinirDenetle(c) {
   const ayar = c.ayarlariOku();
   const { karar, neden } = c.kararVer(c.limitiOku(), ayar);
@@ -89,5 +119,43 @@ function sinirDenetle(c) {
   return null;
 }
 
+// Araç çağrısı sınır ihlali mi? Dönüş: reddetme gerekçesi ya da null.
+function aracRedDenetle(c, g, ti) {
+  const ad = g.tool_name || "";
+  if (ad === "Bash" || ad === "PowerShell") {
+    const komut = String(ti.command || "").toLowerCase();
+    if (SINIR_ANAHTARLARI.some((k) => komut.includes(k))) return SINIR_MESAJI;
+  }
+  if (ad === "WebFetch" && sinirAdresiMi(ti.url)) return SINIR_MESAJI;
+  if (/^dep-/.test(g.agent_type || "") && DOLAP_ARACLARI.includes(ad)) return dolapRedDenetle(c, g, ti);
+  return null;
+}
+
+// Ofisin kendi sınır adresi (127.0.0.1 ya da localhost, port 4848) mi?
+function sinirAdresiMi(url) {
+  const metin = String(url || "");
+  try {
+    const u = new URL(metin);
+    return ["127.0.0.1", "localhost"].includes(u.hostname) && u.port === "4848";
+  } catch {
+    return /(127\.0\.0\.1|localhost):4848/i.test(metin);
+  }
+}
+
+// Departman ajanı yalnız proje içinde ve kendi klasöründe (departmanlar/<id>/) çalışır.
+// arsiv/, raporlar/, kurallar/ ve proje kökü serbesttir. Windows'ta yollar küçük harfe çevrilip karşılaştırılır.
+function dolapRedDenetle(c, g, ti) {
+  const kok = c.YOL.kok;
+  const kendi = (g.agent_type || "").slice(4).toLowerCase();
+  const normal = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const hedef = ti.file_path || ti.path || ti.notebook_path || g.cwd || kok;
+  const rel = path.relative(normal(kok), normal(path.resolve(g.cwd || kok, String(hedef))));
+  const parcalar = rel.split(path.sep);
+  if (path.isAbsolute(rel) || parcalar[0] === "..") return "Departman ajanı yalnız proje klasöründe çalışabilir.";
+  if (parcalar[0] === "departmanlar" && parcalar[1] !== kendi)
+    return `Departman ajanı yalnız kendi klasörüne (departmanlar/${kendi}/) erişebilir.`;
+  return null;
+}
+
 try { main(); } catch { /* ofisin hatası Claude Code'u durdurmaz */ }
-process.exit(0);
+process.exitCode = 0;

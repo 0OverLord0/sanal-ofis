@@ -33,7 +33,9 @@ departman açma; çalışan sayısını artırmak da onay ister (`kurallar/onayl
 7. **Günlükse.** `calisma.tur` `gunluk` ise kullanıcıya sor: "Her gün saat X'te
    kendiliğinden çalışsın mı? Limitten her gün harcar." Onaylarsa kullanıcıdan
    şu komutu çalıştırmasını iste ya da onayıyla sen çalıştır:
-   `node ofis/zamanla.js --kur`. Mac o saatte kapalıysa iş açılınca çalışır.
+   `node ofis/zamanla.js --kur`. Zamanlama saatinde bilgisayar kapalıysa o günkü
+   iş çalışmaz: Mac uykudan uyanınca bir kez telafi eder, tam kapalıysa atlanır;
+   Windows'ta kaçırılan görev sonra çalışmaz ve Windows oturumu açık olmalıdır.
 8. **Kaydet.** `DURUM.md` içindeki departman tablosuna ekle.
 
 ## Düzeltmek

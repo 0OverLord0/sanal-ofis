@@ -22,7 +22,11 @@
       "Bash(node .claude/skills/sef/limit.js)",
       "Bash(node ofis/departman-uret.js)",
       "Bash(node ofis/departman-uret.js --kontrol)",
-      "Bash(node ofis/zamanla.js)"
+      "Bash(node ofis/zamanla.js)",
+      "PowerShell(node .claude/skills/sef/limit.js)",
+      "PowerShell(node ofis/departman-uret.js)",
+      "PowerShell(node ofis/departman-uret.js --kontrol)",
+      "PowerShell(node ofis/zamanla.js)"
     ]
   },
   "hooks": {

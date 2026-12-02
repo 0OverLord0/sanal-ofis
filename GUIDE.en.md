@@ -74,13 +74,22 @@ regenerate, pilot again.
 
 | Symptom | Action |
 |---|---|
-| Office screen won't open | Follow "Ofisi başlat" in `KUR.md`. |
+| Office screen won't open | Follow `KUR.md` step 6 (Open the office). |
 | Agent start refused | Limit reached or STOP pressed. Tell the user to check the screen. |
 | Limit "BILINMIYOR" | Status line hasn't written data yet. Have the user send one normal message, read again; act as DIKKAT. |
-| No characters | Hooks not installed: `KUR.md` step 4. |
+| No characters | Hooks not installed: `KUR.md` step 5 (trust the folder, hooks). |
 | Department missing | `node ofis/departman-uret.js` probably failed; read its output. |
 
 ## 6. How to talk to the user
 
 Short and plain; assume they don't code. File paths and commands only when needed.
 Say clearly what you did and couldn't do; never call unchecked work "working".
+
+## 7. Updates
+
+The office screen shows a thin strip when a newer release exists on GitHub. The strip
+only informs; it never downloads, runs or installs anything. If the user asks how to
+update: `git pull`, then `npm run kur`, from the office folder. Do not run these
+yourself. To hide the strip: the "Sürüm güncellemelerini kontrol et" checkbox in the
+Sınırlar tab, or `"guncellemeKontrolu": false` in `kurallar/ayarlar.json`. The check
+contacts GitHub at most once a day; nothing else is sent.

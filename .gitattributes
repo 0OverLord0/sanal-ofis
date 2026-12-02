@@ -1,0 +1,6 @@
+# Mac'te betikler LF ister; Windows'ta kaydedilse de depoda LF kalsın.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+*.woff2 binary
