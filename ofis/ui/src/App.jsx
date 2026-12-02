@@ -23,6 +23,7 @@ export default function App() {
   const [secili, setSecili] = useState(null);
   const [panel, setPanel] = useState(() => bellek("panel", "sinirlar"));
   const [panelAcik, setPanelAcik] = useState(() => bellek("panelAcik", true));
+  const [kapatilanSurum, setKapatilanSurum] = useState(null); // bu oturumda kapatılan güncelleme sürümü
   const [gorunum, setGorunum] = useState(null);
   const [tema, setTema] = useState(() => bellek("tema", "oto"));
   const [saat, setSaat] = useState(() => new Date().getHours());
@@ -49,6 +50,14 @@ export default function App() {
 
   if (!durum) return <div className="yukleniyor">Ofis açılıyor…</div>;
   const aktifGorunum = gorunum || durum.ayar.gorunum || "izometrik";
+  // Güncelleme şeridi: yeni sürüm varsa ve bu sürüm kapatılmamışsa gösterilir.
+  const guncelleme = durum.guncelleme && durum.guncelleme.surum !== kapatilanSurum && !guncellemeKapatildi(durum.guncelleme.surum)
+    ? durum.guncelleme : null;
+
+  const guncellemeKapat = () => {
+    setKapatilanSurum(guncelleme.surum);
+    try { localStorage.setItem("guncelleme-" + guncelleme.surum, "kapatildi"); } catch {}
+  };
 
   const gorunumSec = (g) => {
     setGorunum(g);
@@ -61,12 +70,13 @@ export default function App() {
   };
 
   return (
-    <div className={"ekran" + (gece ? " gece" : " gunduz")}>
+    <div className={"ekran" + (gece ? " gece" : " gunduz") + (guncelleme ? " guncelleme-var" : "")}>
       <Canvas dpr={[1, 1.5]} className="tuval" gl={{ antialias: true }}>
         <color attach="background" args={[gece ? "#0b0e16" : "#e9eef5"]} />
         <Ofis durum={durum} gorunum={aktifGorunum} secili={secili} sec={sec} gece={gece} />
       </Canvas>
 
+      {guncelleme && <GuncellemeSeridi guncelleme={guncelleme} kapat={guncellemeKapat} />}
       <UstSerit durum={durum} bagli={bagli} gorunum={aktifGorunum} gorunumSec={gorunumSec} tema={tema} setTema={setTema} sesAcik={sesAcik} setSesAcik={setSesAcik} />
 
       {durum.departmanlar.length === 0 && (
@@ -95,6 +105,21 @@ export default function App() {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function guncellemeKapatildi(surum) {
+  try { return localStorage.getItem("guncelleme-" + surum) === "kapatildi"; } catch { return false; }
+}
+
+// Üstteki ince şerit. Yalnızca haber verir; güncellemeyi kendisi yapmaz.
+function GuncellemeSeridi({ guncelleme, kapat }) {
+  return (
+    <div className="guncelleme-serit" role="status">
+      <span>Yeni sürüm var (v{guncelleme.surum}). Güncellemek için: <code>git pull</code> ardından <code>npm run kur</code></span>
+      {guncelleme.adres && <a href={guncelleme.adres} target="_blank" rel="noopener noreferrer">Neler değişti</a>}
+      <button className="guncelleme-kapat" title="Kapat" aria-label="Kapat" onClick={kapat}>×</button>
     </div>
   );
 }
@@ -169,6 +194,9 @@ function Sinirlar({ durum }) {
   const durToggle = async () => {
     try { await ayarGonder({ durduruldu: !durum.ayar.durduruldu }); setMesaj(""); } catch (e) { setMesaj(e.message); }
   };
+  const guncellemeToggle = async (e) => {
+    try { await ayarGonder({ guncellemeKontrolu: e.target.checked }); setMesaj(""); } catch (err) { setMesaj(err.message); }
+  };
   const notGonder = async () => {
     if (!not.trim()) return;
     await fetch("/api/not", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metin: not }) });
@@ -197,6 +225,12 @@ function Sinirlar({ durum }) {
         aciklama="Aşılınca yeni ajan başlatılamaz." />
 
       <button className="kaydet" disabled={!degisti} onClick={kaydet}>Sınırları kaydet</button>
+
+      <label className="onay-kutusu">
+        <input type="checkbox" checked={durum.ayar.guncellemeKontrolu !== false} onChange={guncellemeToggle} />
+        Sürüm güncellemelerini kontrol et
+      </label>
+      <p className="ipucu">Açıksa ofis açılınca GitHub'a günde en çok bir kez bakar ve yeni sürüm varsa üstte haber verir. Hiçbir şey indirmez.</p>
 
       <div className="not-kutu">
         <label>Şefe not bırak</label>

@@ -10,6 +10,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const c = require(path.join(__dirname, "cekirdek.js"));
+const guncelleme = require(path.join(__dirname, "guncelleme.js"));
 
 const PORT = Number(process.env.OFIS_PORT || 4848);
 const HOST = "127.0.0.1";
@@ -19,6 +20,9 @@ const TIPLER = {
   ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json; charset=utf-8", ".ico": "image/x-icon",
   ".woff2": "font/woff2",
 };
+
+// Güncelleme kontrolünün sonucu ({ surum, adres } ya da null). Açılışta arka planda, sonra 24 saatte bir yenilenir.
+let guncellemeBilgisi = null;
 
 function durum() {
   const simdi = Date.now();
@@ -33,6 +37,7 @@ function durum() {
     ayar,
     limit,
     karar: c.kararVer(limit, ayar),
+    guncelleme: ayar.guncellemeKontrolu !== false && guncellemeBilgisi ? guncellemeBilgisi : null,
     departmanlar: c.departmanlariOku().map(({ id, ad, gorev, model, calisanSayisi, calisma, dolapAciklamasi, gorunum, hatalar, dolap }) =>
       ({ id, ad, gorev, model, calisanSayisi, calisma, dolapAciklamasi, gorunum, hatalar, dolap })),
     arsiv: c.dolapListesi(c.YOL.arsiv),
@@ -122,6 +127,13 @@ for (const k of [c.YOL.veri, c.YOL.departmanlar, c.YOL.arsiv, path.dirname(c.YOL
 }
 setInterval(yayinla, 2000);
 
+// Güncelleme kontrolü açılışı bekletmez. Hata yutulur; sunucu bu yüzden düşmez.
+function guncellemeyiDene() {
+  guncelleme.guncellemeKontrolEt({ ayar: c.ayarlariOku() })
+    .then((sonuc) => { guncellemeBilgisi = sonuc; degisti(); })
+    .catch(() => {});
+}
+
 // Bir isteği işler. Her hata çağıranda (sunucu katmanında) yakalanır.
 async function isle(req, res) {
   if (!hostIzinli(req)) return gonder(res, 403, { hata: "izin yok" });
@@ -155,8 +167,10 @@ async function isle(req, res) {
       c.ayarlariYaz(ayar);
       const degisen = Object.keys(ayar).filter((k) => k !== "gorunum" && ayar[k] !== eski[k]);
       if (degisen.includes("durduruldu")) c.ekranMesajiYaz(ayar.durduruldu ? "dur" : "devam", "");
-      const sinir = degisen.filter((k) => k !== "durduruldu");
+      const sinir = degisen.filter((k) => k !== "durduruldu" && k !== "guncellemeKontrolu");
       if (sinir.length) c.ekranMesajiYaz("ayar", sinir.map((k) => `${k}=${ayar[k]}`).join(", "));
+      // Güncelleme kontrolü yeniden açıldıysa hemen bak (önbellek tazeyse ağa çıkılmaz).
+      if (degisen.includes("guncellemeKontrolu") && ayar.guncellemeKontrolu) guncellemeyiDene();
       degisti();
       return gonder(res, 200, { ayar });
     }
@@ -217,6 +231,9 @@ sunucu.on("error", (e) => {
 
 sunucu.listen(PORT, HOST, () => {
   console.log(`Sanal Ofis açık: http://${HOST}:${PORT}`);
+  // Kontrol açılıştan sonra, arka planda çalışır. Zamanlayıcı süreci açık tutmaz (unref).
+  setImmediate(guncellemeyiDene);
+  setInterval(guncellemeyiDene, guncelleme.KONTROL_ARALIGI_MS).unref();
   if (process.argv.includes("--ac")) {
     const adres = `http://${HOST}:${PORT}`;
     // Windows'ta "start" ilk tırnaklı argümanı pencere başlığı sayar; boş başlık verilir.

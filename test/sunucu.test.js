@@ -8,6 +8,7 @@ const assert = require("node:assert");
 const http = require("node:http");
 const net = require("node:net");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
@@ -19,6 +20,8 @@ const YASAK_PORT = 4848;
 let PORT = 0;
 let surec = null;
 let ayarYedegi = null;
+// Sunucu kendi geçici veri klasörü ve ayar dosyasıyla açılır; açılışta GitHub'a istek atılmaz.
+let GECICI = null;
 
 // Boş bir port bulur (4848 hariç).
 function bosPort() {
@@ -36,7 +39,12 @@ function sunucuyuBaslat() {
   return new Promise((ok, hata) => {
     const s = spawn(process.execPath, [SUNUCU], {
       cwd: KOK,
-      env: { ...process.env, OFIS_PORT: String(PORT) },
+      env: {
+        ...process.env,
+        OFIS_PORT: String(PORT),
+        OFIS_VERI: path.join(GECICI, "veri"),
+        OFIS_AYARLAR: path.join(GECICI, "ayarlar.json"),
+      },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
@@ -90,6 +98,8 @@ describe("ofis sunucusu", { concurrency: false }, () => {
   before(async () => {
     // Gerçek ayar dosyasını koru; test sonunda aynen geri koyulacak.
     try { ayarYedegi = fs.readFileSync(AYAR_DOSYASI); } catch { ayarYedegi = null; }
+    GECICI = fs.mkdtempSync(path.join(os.tmpdir(), "ofis-sunucu-test-"));
+    fs.writeFileSync(path.join(GECICI, "ayarlar.json"), JSON.stringify({ guncellemeKontrolu: false }));
     PORT = await bosPort();
     await sunucuyuBaslat();
   });
@@ -99,6 +109,7 @@ describe("ofis sunucusu", { concurrency: false }, () => {
     surec = null;
     if (ayarYedegi !== null) fs.writeFileSync(AYAR_DOSYASI, ayarYedegi);
     else { try { fs.unlinkSync(AYAR_DOSYASI); } catch {} }
+    fs.rmSync(GECICI, { recursive: true, force: true });
   });
 
   it("GET // istemciyi 400 ile yanıtlar ve sunucu ayakta kalır", async () => {

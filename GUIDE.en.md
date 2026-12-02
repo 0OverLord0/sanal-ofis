@@ -84,3 +84,12 @@ regenerate, pilot again.
 
 Short and plain; assume they don't code. File paths and commands only when needed.
 Say clearly what you did and couldn't do; never call unchecked work "working".
+
+## 7. Updates
+
+The office screen shows a thin strip when a newer release exists on GitHub. The strip
+only informs; it never downloads, runs or installs anything. If the user asks how to
+update: `git pull`, then `npm run kur`, from the office folder. Do not run these
+yourself. To hide the strip: the "Sürüm güncellemelerini kontrol et" checkbox in the
+Sınırlar tab, or `"guncellemeKontrolu": false` in `kurallar/ayarlar.json`. The check
+contacts GitHub at most once a day; nothing else is sent.

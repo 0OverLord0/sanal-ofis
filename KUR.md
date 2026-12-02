@@ -62,9 +62,6 @@ Klasör zaten indirildiyse bu adımı atla. İndirilmediyse:
   ```
   Git istemiyorsanız klasörü zip olarak alıp `%USERPROFILE%\SanalOfis` olarak açın.
 
-Depo özelse kullanıcının GitHub hesabına erişim verilmiş olmalı; yoksa sistemi
-kuran kişiden klasörü zip olarak isteyin ve yukarıdaki yere açın.
-
 ## 4. Ekranı derle
 
 - **Mac:**
@@ -165,10 +162,22 @@ node ofis/zamanla.js --kaldir (hepsini kaldır)
 
 ## Güncelleme
 
-Sistemi kuran kişi yeni sürüm yayınladığında:
+Ofis açılınca GitHub'daki son sürüme bakar. Yeni sürüm varsa ekranın üstünde ince
+bir şerit çıkar. Şerit yalnızca haber verir; hiçbir şeyi indirmez, çalıştırmaz ya da
+güncellemez.
+
+Güncellemek için klasörde `git pull`, ardından `npm run kur` çalıştırın:
 
 - **Mac:** `cd ~/SanalOfis && git pull && npm run kur`
 - **Windows:** `cd %USERPROFILE%\SanalOfis` ve sonra `git pull` ve `npm run kur`
+
+Uyarıyı kapatmak için şeridin sağındaki × düğmesine basın; o sürüm için bir daha
+çıkmaz. Tamamen kapatmak için ekranda **Sınırlar** sekmesindeki "Sürüm
+güncellemelerini kontrol et" kutusunu kaldırın ya da `kurallar/ayarlar.json`
+dosyasına `"guncellemeKontrolu": false` yazın.
+
+Gizlilik: ofis günde en çok bir kez GitHub'a bağlanır. GitHub bu bağlantıda
+bilgisayarınızın IP adresini görür; başka hiçbir veri gönderilmez.
 
 Kullanıcının kendi verisi (departmanlar, dolaplar, arşiv, raporlar, ayarlar,
 `DURUM.md`) Git'e dahil değildir; güncelleme bunlara dokunmaz.
@@ -186,4 +195,5 @@ Windows (SmartScreen: More info → Run anyway). Both open http://127.0.0.1:4848
 "ofisi kuralım" to Claude to start the setup interview. Agents only run in Claude
 Code. Daily scheduling: `node ofis/zamanla.js --kur` (launchd on Mac, Task Scheduler
 on Windows; a missed run while the computer is off is skipped). Update with
-`git pull && npm run kur`; user data is git-ignored.
+`git pull && npm run kur`; user data is git-ignored. The office checks GitHub for a
+newer release at most once a day and only shows a notice (see "Güncelleme" above).

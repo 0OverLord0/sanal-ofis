@@ -37,6 +37,7 @@ const VARSAYILAN_AYAR = {
   durduruldu: false,
   varsayilanModel: "haiku",
   gorunum: "izometrik",
+  guncellemeKontrolu: true, // false ise GitHub'a hiç istek atılmaz ve güncelleme şeridi çıkmaz
 };
 
 const GENEL_AJANLAR = ["isci-haiku", "isci-haiku-dikkatli", "isci-sonnet", "ara-sef"];
@@ -86,6 +87,10 @@ function ayarDenetle(gelen) {
   if (gelen.gorunum !== undefined) {
     if (["3d", "izometrik", "tepeden"].includes(gelen.gorunum)) a.gorunum = gelen.gorunum;
     else hatalar.push("gorunum 3d, izometrik ya da tepeden olmalı");
+  }
+  if (gelen.guncellemeKontrolu !== undefined) {
+    if (typeof gelen.guncellemeKontrolu === "boolean") a.guncellemeKontrolu = gelen.guncellemeKontrolu;
+    else hatalar.push("guncellemeKontrolu true ya da false olmalı");
   }
   if (a.limitDikkat >= a.limitDur) hatalar.push("dikkat eşiği dur eşiğinden küçük olmalı");
   return { ayar: a, hatalar };
