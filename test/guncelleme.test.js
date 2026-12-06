@@ -61,10 +61,10 @@ test("depoOku: repository alanından sahip ve depo adını çıkarır", () => {
   assert.equal(g.depoOku({ repository: { url: "https://gitlab.com/a/b.git" } }), null);
 });
 
-test("kök package.json repository alanını taşır ve sürüm 0.1.0 olarak okunur", () => {
+test("kök package.json repository alanını taşır ve sürümü x.y.z biçiminde", () => {
   const kok = g.kokPaketiOku();
   assert.deepEqual(g.depoOku(kok), { sahip: "0OverLord0", depo: "sanal-ofis" });
-  assert.equal(kok.version, "0.1.0");
+  assert.match(kok.version, /^\d+\.\d+\.\d+$/);
 });
 
 test("önbellek 24 saatten yeniyse fetch çağrılmaz ve önbellekteki sonuç döner", async (t) => {

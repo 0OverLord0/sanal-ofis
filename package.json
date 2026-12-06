@@ -1,7 +1,7 @@
 {
   "name": "sanal-ofis",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Departmanlı 3D sanal ofis: Claude Code ajanları için orkestrasyon ve görselleştirme",
   "repository": {
     "type": "git",
