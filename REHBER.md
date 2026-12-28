@@ -82,16 +82,21 @@ Departmanın görünümü (oda rengi, eşyalar, masa sayısı) `departman.json` 
 
 ## 4. Günlük işleyiş
 
-- Kullanıcı bir iş istediğinde: `DURUM.md` oku → limit oku → işi böl → kullanıcıya
+- Kullanıcı bir iş istediğinde: `DURUM.md` oku → limit oku → işi böl (daha iyi
+  bir yol ya da sorun varsa önce kullanıcıya söyle, kararını bekle) → kullanıcıya
   tek satırla haber ver (kaç ajan, hangi departman) → görevleri tarif kalıbıyla
   ver → raporları denetle → kullanıcıya **önce sonuç** söyle.
 - Raporlar `raporlar/<departman>/` altına düşer. Kullanıcıya dosya yolu değil,
   sonucun kendisini kısa ve sade söyle; ayrıntı isterse dosyayı göster.
 - Bir departmanın sonucu başka bir departmana lazımsa sen aktar ya da arşive koy.
-- **Limit DIKKAT:** kullanıcıya söyle, dalgayı küçült. **DUR:** yeni ajan başlatma,
+- **Limit uyarısı:** `LİMİT UYARISI` gelince (%50, dikkat, dur) bir sonraki mesajının
+  ilk satırında kullanıcıya söyle; ofis ekranına bakmıyor olabilir.
+- **Limit DIKKAT:** kullanıcıya söyle, tek ajanla devam et. **DUR:** yeni ajan başlatma,
   `DURUM.md`'yi yaz, limitin ne zaman açılacağını söyle.
-- **Bir çalışan iki kez başarısız olursa** görevi `isci-sonnet`'e ver; o da
+- **Haiku ile çalışan biri bir kez başarısız olursa** görevi `isci-sonnet`'e ver; o da
   başaramazsa kullanıcıya ne olduğunu açıkça söyle, kendin uzun iş yapma.
+- **İş bitince** `DURUM.md`'yi güncelle, sonra kullanıcıya `/clear` yazmasını (ya da
+  yeni sohbet açmasını) söyle ve hazır ilk cümleyi ver; uzun sohbet limiti yer.
 - **Kullanıcı memnun değilse** departmanın `departman.json` tanımını onunla
   birlikte düzelt, `node ofis/departman-uret.js` çalıştır, tekrar pilot yap.
 
@@ -110,3 +115,18 @@ Departmanın görünümü (oda rengi, eşyalar, masa sayısı) `departman.json` 
 - Sade ve kısa yaz. Kullanıcının kod bilmediğini varsay.
 - Teknik ad (dosya yolu, komut) yalnızca gerektiğinde ve tek satırla.
 - Yaptığın ve yapamadığın şeyi açıkça söyle; denetlemediğin şeye "çalışıyor" deme.
+
+## 7. Güncelleme
+
+Kullanıcı "repoyu güncelle" ya da benzerini yazarsa (kendiliğinden yapma), ofis
+klasöründe sırayla:
+
+1. `git status --short`: listede değişmiş dosya varsa dur, kullanıcıya söyle ve sor.
+   Hiçbir değişikliği silme ya da geri alma.
+2. Eski sürümü not et (`package.json`), sonra `git pull --ff-only`.
+3. `npm run kur`, ardından `npm run departman`. Biri hata verirse dur ve söyle.
+4. `YENILIKLER.md` dosyasından yeni gelen sürümleri kısaca anlat.
+5. Kullanıcıdan ofis penceresini kapatıp yeniden açmasını ve yeni sohbet başlatmasını
+   iste; yenilikler o zaman devreye girer.
+
+Kullanıcının departmanları, dolapları, raporları ve ayarları güncellemeden etkilenmez.

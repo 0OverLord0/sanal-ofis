@@ -166,10 +166,14 @@ Ofis açılınca GitHub'daki son sürüme bakar. Yeni sürüm varsa ekranın üs
 bir şerit çıkar. Şerit yalnızca haber verir; hiçbir şeyi indirmez, çalıştırmaz ya da
 güncellemez.
 
-Güncellemek için klasörde `git pull`, ardından `npm run kur` çalıştırın:
+En kolayı, ofis klasöründe Claude'a şunu yazmak:
 
-- **Mac:** `cd ~/SanalOfis && git pull && npm run kur`
-- **Windows:** `cd %USERPROFILE%\SanalOfis` ve sonra `git pull` ve `npm run kur`
+> Repoyu güncelle, sonra REHBER.md'deki Güncelleme bölümünün adımlarını uygula.
+
+Kendiniz yapmak isterseniz klasörde sırayla çalıştırın:
+
+- **Mac:** `cd ~/SanalOfis && git pull && npm run kur && npm run departman`
+- **Windows:** `cd %USERPROFILE%\SanalOfis` ve sonra `git pull`, `npm run kur`, `npm run departman`
 
 Uyarıyı kapatmak için şeridin sağındaki × düğmesine basın; o sürüm için bir daha
 çıkmaz. Tamamen kapatmak için ekranda **Sınırlar** sekmesindeki "Sürüm
@@ -195,5 +199,5 @@ Windows (SmartScreen: More info → Run anyway). Both open http://127.0.0.1:4848
 "ofisi kuralım" to Claude to start the setup interview. Agents only run in Claude
 Code. Daily scheduling: `node ofis/zamanla.js --kur` (launchd on Mac, Task Scheduler
 on Windows; a missed run while the computer is off is skipped). Update with
-`git pull && npm run kur`; user data is git-ignored. The office checks GitHub for a
+`git pull && npm run kur && npm run departman`, or tell Claude: "Update the repo, then follow the Updates section of GUIDE.en.md."; user data is git-ignored. The office checks GitHub for a
 newer release at most once a day and only shows a notice (see "Güncelleme" above).

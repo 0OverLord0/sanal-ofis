@@ -31,7 +31,7 @@ const parca = (ad, v) => {
 const aktif = c.aktifAjanSayisi(simdi);
 let satir = "KARAR: " + karar + " (" + neden + ")";
 if (limit.var) satir += " | " + parca("5 saat", limit.besSaat) + " | " + parca("hafta", limit.hafta) + " | veri yaşı: " + limit.yasDakika + " dk";
-satir += " | çalışan ajan: " + aktif + "/" + ayar.ayniAndaEnFazla;
+satir += " | çalışan ajan: " + aktif + "/" + c.ajanSiniri(limit, ayar);
 satir += " | eşikler: dikkat %" + ayar.limitDikkat + ", dur %" + ayar.limitDur;
 console.log(satir);
 

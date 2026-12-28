@@ -6,6 +6,8 @@
 //   - aynı anda çalışan ajan sayısı sınıra ulaştıysa reddeder (ayrılmış yerler dahil),
 // Claude'un sınır dosyasına ve ofis adresine komutla ya da WebFetch ile erişmesini engeller,
 // departman ajanlarının başka departmanın dolabına erişmesini engeller.
+// Limit yeni bir basamağa çıkınca (%50, dikkat, dur) kullanıcıyı sohbette uyarır,
+// oturum başında i-have-adhd yazım düzenini genel şefe verir.
 // Hata olursa sessizce çıkar; Claude Code'un işini asla bozmaz.
 "use strict";
 
@@ -59,16 +61,14 @@ function main() {
     if (dosya && goreli(dosya).split(path.sep)[0] === "arsiv") olay.arsiv = true;
 
     const red = preToolUseKarari(c, g, ti, olay);
-    if (red) {
-      process.stdout.write(JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: "PreToolUse",
-          permissionDecision: "deny",
-          permissionDecisionReason: red,
-        },
-      }));
-    }
+    // Uyarı yalnız genel şefe gider; alt ajanın çağrısında kullanıcıya ulaşmadan harcanmasın.
+    const uyari = g.agent_id ? null : uyariAl(c, g);
+    yanitYaz("PreToolUse", uyari, red ? { permissionDecision: "deny", permissionDecisionReason: red } : {});
     return;
+  } else if (olayAdi === "UserPromptSubmit") {
+    yanitYaz(olayAdi, uyariAl(c, g));
+  } else if (olayAdi === "SessionStart") {
+    yanitYaz(olayAdi, null, { additionalContext: adhdMetni(c) });
   } else if (olayAdi === "SubagentStop") {
     const son = String(g.last_assistant_message || "");
     const sonuc = /SONUÇ:\s*(başarılı|başarısız)/i.exec(son);
@@ -80,6 +80,30 @@ function main() {
   }
 
   c.olayYaz(olay);
+}
+
+function uyariAl(c, g) {
+  try { return c.limitUyarisi(g.session_id || "bilinmiyor", c.limitiOku(), c.ayarlariOku()); } catch { return null; }
+}
+
+// Kanca yanıtı: uyarı hem kullanıcıya (systemMessage) hem şefe (additionalContext) gider.
+// Bazı uygulamalar systemMessage göstermez; o yüzden şef de söyler. Söylenecek bir şey yoksa çıktı yok.
+function yanitYaz(olayAdi, uyari, ek = {}) {
+  const ozel = { ...ek };
+  if (uyari) ozel.additionalContext = uyari + "\nBu uyarıyı bir sonraki mesajının ilk satırında kullanıcıya kısaca söyle (kullanıcının dilinde); kullanıcı ofis ekranına bakmıyor olabilir.";
+  if (!Object.values(ozel).some(Boolean)) return;
+  const yanit = { hookSpecificOutput: { hookEventName: olayAdi, ...ozel } };
+  if (uyari) yanit.systemMessage = uyari;
+  process.stdout.write(JSON.stringify(yanit));
+}
+
+// i-have-adhd becerisinin kuralları (baştaki YAML bölümü olmadan). Dosya yoksa null.
+function adhdMetni(c) {
+  let govde;
+  try { govde = fs.readFileSync(c.YOL.adhd, "utf-8").replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim(); } catch { return null; }
+  return "ADHD DÜZENİ AÇIK. Aşağıdaki yazım kuralları kullanıcıya yazdığın her mesajda geçerlidir. " +
+    "Kullanıcının dilinde yaz. Ofisin kendi kuralları (onaylar, rapor biçimi) önceliklidir. " +
+    'Kullanıcı "adhd düzenini kapat" ya da "normal mode" derse bu oturumda bırak.\n\n' + govde;
 }
 
 // PreToolUse kararını verir ve olayı yazar. Dönüş: reddetme gerekçesi ya da null (izin).
@@ -110,12 +134,14 @@ function preToolUseKarari(c, g, ti, olay) {
 
 function sinirDenetle(c) {
   const ayar = c.ayarlariOku();
-  const { karar, neden } = c.kararVer(c.limitiOku(), ayar);
+  const limit = c.limitiOku();
+  const { karar, neden } = c.kararVer(limit, ayar);
   if (ayar.durduruldu) return "Ofis ekranından DUR basılı. Yeni ajan başlatılamaz; kullanıcıya söyle ve bekle.";
   if (karar === "DUR") return `Limit dur eşiğinde (${neden}). Yeni ajan başlatma; DURUM.md'yi güncelle ve kullanıcıya söyle.`;
   const aktif = c.aktifAjanSayisi();
-  if (aktif >= ayar.ayniAndaEnFazla)
-    return `Aynı anda en fazla ${ayar.ayniAndaEnFazla} ajan çalışabilir (şu an ${aktif}). Çalışanlardan birinin bitmesini bekle, sonra tekrar dene.`;
+  const sinir = c.ajanSiniri(limit, ayar);
+  if (aktif >= sinir)
+    return `Aynı anda en fazla ${sinir} ajan çalışabilir (şu an ${aktif}${sinir < ayar.ayniAndaEnFazla ? `, ${neden} olduğu için azaltıldı` : ""}). Çalışanlardan birinin bitmesini bekle, sonra tekrar dene.`;
   return null;
 }
 

@@ -54,6 +54,10 @@ function ajanMetni(d) {
   const araclar = (d.araclar && d.araclar.length ? d.araclar : ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"])
     .filter((a) => !c.AJAN_ARACLARI.includes(a));
   const calisma = d.calisma.tur === "gunluk" ? `Her gün ${d.calisma.saat}'te kendiliğinden de çalışır: ${tek(d.calisma.gorev)}` : "Genel şef istediğinde çalışır.";
+  const dahaIyiYol = d.model === "haiku" ? "" : `- Tarifteki yöntemden belirgin biçimde daha iyi bir yol görüyorsan işe başlamadan
+  dur ve genel şefe bildir: ne, neden daha iyi, bedeli ne. Küçük farkta ya da
+  tarifte "zamanlanmış" yazıyorsa durma; tarife uy, önerini SORUN başlığına yaz.
+`;
   return `---
 name: dep-${d.id}
 description: ${tek(d.ad)} departmanı. ${tek(d.gorev)} Genel şef tarafından DEPARTMAN: ${d.id} başlıklı görev tarifiyle çağrılır.
@@ -98,7 +102,7 @@ Uzun iş yapıyorsan ara ara kaydet ki iş yarıda kesilirse yapılan kısım ka
   Gerekiyorsa raporda "onay gerekiyor" yaz.
 - \`kurallar/\`, \`.claude/\`, \`ofis/\` klasörlerine dokunma.
 - Tarif belirsizse tahmin yürütme; dur ve neyin eksik olduğunu raporla.
-
+${dahaIyiYol}
 Bitince genel şefe tam olarak şu biçimde raporla:
 
 \`\`\`

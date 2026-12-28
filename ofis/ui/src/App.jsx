@@ -117,7 +117,7 @@ function guncellemeKapatildi(surum) {
 function GuncellemeSeridi({ guncelleme, kapat }) {
   return (
     <div className="guncelleme-serit" role="status">
-      <span>Yeni sürüm var (v{guncelleme.surum}). Güncellemek için: <code>git pull</code> ardından <code>npm run kur</code></span>
+      <span>Yeni sürüm var (v{guncelleme.surum}). Güncellemek için Claude'a yaz: <code>Repoyu güncelle, sonra REHBER.md'deki Güncelleme bölümünün adımlarını uygula.</code></span>
       {guncelleme.adres && <a href={guncelleme.adres} target="_blank" rel="noopener noreferrer">Neler değişti</a>}
       <button className="guncelleme-kapat" title="Kapat" aria-label="Kapat" onClick={kapat}>×</button>
     </div>
@@ -216,13 +216,13 @@ function Sinirlar({ durum }) {
 
       <Kaydirici ad="Aynı anda en fazla çalışan" min={1} max={10} deger={taslak.ayniAndaEnFazla}
         degis={(v) => setTaslak({ ...taslak, ayniAndaEnFazla: v })}
-        aciklama="Bu sayıya ulaşınca şef yeni ajan başlatamaz. Pro planda 1-2 önerilir." />
+        aciklama="Bu sayıya ulaşınca şef yeni ajan başlatamaz. Pro planda 1-2 önerilir. Limit %50'yi geçince en fazla 3 olur." />
       <Kaydirici ad="Dikkat eşiği (limit %)" min={10} max={99} deger={taslak.limitDikkat}
         degis={(v) => setTaslak({ ...taslak, limitDikkat: Math.min(v, taslak.limitDur - 1) })}
-        aciklama="Aşılınca şef sana haber verir ve daha az ajanla çalışır." />
+        aciklama="Aşılınca sohbette uyarılırsın ve tek ajan çalışır." />
       <Kaydirici ad="Dur eşiği (limit %)" min={11} max={100} deger={taslak.limitDur}
         degis={(v) => setTaslak({ ...taslak, limitDur: Math.max(v, taslak.limitDikkat + 1) })}
-        aciklama="Aşılınca yeni ajan başlatılamaz." />
+        aciklama="Aşılınca sohbette uyarılırsın ve yeni ajan başlatılamaz." />
 
       <button className="kaydet" disabled={!degisti} onClick={kaydet}>Sınırları kaydet</button>
 

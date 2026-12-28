@@ -35,7 +35,7 @@ function istemYaz(d) {
   return (
     `DURUM.md ve kurallar/orkestrasyon.md dosyalarını oku. Bu zamanlanmış günlük iştir. ` +
     `Limit oku (node .claude/skills/sef/limit.js); DUR ise hiçbir şey başlatma, DURUM.md'ye not düş ve bitir. ` +
-    `Değilse dep-${d.id} ajanına şu görevi DEPARTMAN: ${d.id} başlıklı tarifle ver: ${d.calisma.gorev} ` +
+    `Değilse dep-${d.id} ajanına şu görevi DEPARTMAN: ${d.id} başlıklı tarifle ver, tarife "zamanlanmış" yaz: ${d.calisma.gorev} ` +
     `Sonucu raporlar/${d.id}/ altına yazdır, DURUM.md'yi güncelle. Onay gerektiren hiçbir iş yapma.`
   );
 }

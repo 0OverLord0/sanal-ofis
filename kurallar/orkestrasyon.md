@@ -13,13 +13,14 @@ Genel şef  ← kullanıcının konuştuğu Claude (bu klasörde açılan oturum
    │
 Departman çalışanları  ← her departmanın kendi ajanı (dep-<departman>)
 Genel işçiler          ← isci-haiku, isci-haiku-dikkatli, isci-sonnet
-Denetçi                ← ara-sef (4'ten fazla çıktı denetlenecekse)
+Denetçi                ← ara-sef (4'ten fazla çıktı ya da uzun rapor denetlenecekse)
 ```
 
 1. Kullanıcı yalnızca genel şefle konuşur. Departmanlar kullanıcıyla doğrudan
    konuşmaz.
 2. Genel şef işi böler ve departmanlara dağıtır. Kendisi uzun iş yapmaz; tek
-   soruluk ya da tek satırlık işi kendisi yapar.
+   soruluk, tek satırlık ya da bilgisi zaten önünde olan küçük işi kendisi yapar.
+   Daha iyi bir yol ya da bir sorun görürse başlamadan önce kullanıcıya söyler.
 3. Departman çalışanı başka ajan başlatamaz, işi başkasına devredemez.
 4. Departmanlar birbiriyle doğrudan konuşmaz. Bir departmanın çıktısı başka
    departmana lazımsa genel şef aktarır ya da çıktı arşive konur.
@@ -67,10 +68,12 @@ SORUN: Takılınan yer, emin olunmayanlar. Yoksa "yok".
   Claude değiştirmez.
 - Sınırlar teknik olarak da uygulanır: sınır dolduysa ya da DUR basılıysa yeni
   ajan başlatma isteği sistem tarafından reddedilir.
+- Limit %50'yi geçince aynı anda en fazla 3 (ekrandaki sayı daha küçükse
+  o), dikkat eşiğini geçince 1 ajan çalışır; dur eşiğinde yeni ajan başlamaz. Her basamakta kullanıcı sohbette uyarılır.
 - Her dalgadan önce ve sonra limit okunur: `node .claude/skills/sef/limit.js`
 - Aynı tariften 4'ten fazla çalışan çalışacaksa önce tek çalışanla pilot yapılır.
-- Bir görev aynı çalışanda iki kez başarısız olursa bir üst modele
-  (`isci-sonnet`) gider. O da başarısız olursa genel şef kullanıcıya söyler.
+- Çalışan baştan işin zorluğuna göre seçilir. Haiku ile çalışan biri bir görevde
+  bir kez başarısız olursa görev bir üst modele (`isci-sonnet`) gider. O da başarısız olursa genel şef kullanıcıya söyler.
 
 ## Durum dosyası
 

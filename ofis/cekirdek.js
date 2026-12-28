@@ -22,6 +22,8 @@ const YOL = {
   limit: path.join(VERI, "limit.json"),
   mesajlar: path.join(VERI, "ekran-mesajlari.jsonl"),
   kilit: path.join(VERI, ".kilit"),
+  uyarilar: path.join(VERI, "limit-uyarilari.json"), // hangi oturuma hangi basamak söylendi
+  adhd: path.join(KOK, ".claude", "skills", "i-have-adhd", "SKILL.md"),
 };
 
 // Sınır denetiminin zamanlama ayarları.
@@ -29,6 +31,9 @@ const REZERV_DK = 2; // izin verilen ama SubagentStart'ı gelmemiş Agent isteğ
 const KILIT_BEKLE_MS = 2000; // kilit için en çok bu kadar beklenir
 const KILIT_BAYAT_MS = 5000; // bu süreden eski kilit klasörü kırılır
 const OLAY_ESIK_BAYT = 5 * 1024 * 1024; // olay dosyası bu boyutu geçince döndürülür
+
+const LIMIT_YARI = 50; // ilk uyarı basamağı; dikkat ve dur eşikleri ekrandan ayarlanır
+const YARIDAN_SONRA_AJAN = 3; // bu basamaktan sonra aynı anda en fazla ajan
 
 const VARSAYILAN_AYAR = {
   limitDikkat: 70,
@@ -203,6 +208,57 @@ function kararVer(limit, ayar, eskiDakika = 15) {
   if (enYuksek >= ayar.limitDikkat) return { karar: "DIKKAT", neden: `limit %${enYuksek}` };
   if (limit.yasDakika > eskiDakika) return { karar: "DIKKAT", neden: `veri ${limit.yasDakika} dk eski` };
   return { karar: "NORMAL", neden: `limit %${enYuksek}` };
+}
+
+// Limit basamağı: 0 rahat, 1 yarıyı geçti, 2 dikkat, 3 dur.
+function limitBasamagi(yuzde, ayar) {
+  if (yuzde >= ayar.limitDur) return 3;
+  if (yuzde >= ayar.limitDikkat) return 2;
+  return yuzde >= LIMIT_YARI ? 1 : 0;
+}
+
+// Aynı anda en fazla ajan: ekrandaki sayı, limit basamağı yükseldikçe düşer (DUR'u kararVer uygular).
+function ajanSiniri(limit, ayar) {
+  const yuzdeler = [limit.besSaat, limit.hafta].filter((v) => v && !v.gecmis).map((v) => v.yuzde);
+  const basamak = limitBasamagi(Math.max(0, ...yuzdeler), ayar);
+  if (basamak >= 2) return 1;
+  return basamak === 1 ? Math.min(YARIDAN_SONRA_AJAN, ayar.ayniAndaEnFazla) : ayar.ayniAndaEnFazla;
+}
+
+// Limit yeni bir basamağa çıktıysa sohbette gösterilecek uyarıyı döndürür, yoksa null.
+// Her basamak oturum ve limit dönemi başına bir kez söylenir; limit sıfırlanınca yeniden başlar.
+function limitUyarisi(oturum, limit, ayar) {
+  if (!limit.var) return null;
+  const kayit = jsonOku(YOL.uyarilar, {});
+  const eski = kayit[oturum] || {};
+  const yeni = { ...eski };
+  const satirlar = [];
+  for (const [alan, ad] of [["besSaat", "5 saatlik"], ["hafta", "Haftalık"]]) {
+    const v = limit[alan];
+    if (!v || v.gecmis) continue;
+    const basamak = limitBasamagi(v.yuzde, ayar);
+    const o = eski[alan];
+    // Sıfırlanma zamanı birkaç saniye oynayabilir; 10 dakikaya kadar fark aynı dönem sayılır.
+    const soylenen = o && Math.abs((o.sifirlanma || 0) - (v.sifirlanma || 0)) < 600 ? o.basamak : 0;
+    if (basamak <= soylenen) continue;
+    yeni[alan] = { sifirlanma: v.sifirlanma, basamak };
+    const ne = [
+      "",
+      `Bundan sonra aynı anda en fazla ${ajanSiniri(limit, ayar)} ajan çalışır.`,
+      `Dikkat eşiği (%${ayar.limitDikkat}) aşıldı: artık tek ajan çalışır.`,
+      `Dur eşiği (%${ayar.limitDur}) aşıldı: yeni ajan başlatılmaz, iş güvenli noktada bırakılır.`,
+    ][basamak];
+    const zaman = v.sifirlanma
+      ? ` Sıfırlanma: ${new Date(v.sifirlanma * 1000).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}.` : "";
+    satirlar.push(`${ad} limit %${v.yuzde}. ${ne}${zaman}`);
+  }
+  if (!satirlar.length) return null;
+  delete kayit[oturum];
+  kayit[oturum] = yeni;
+  const son = Object.fromEntries(Object.entries(kayit).slice(-20)); // eski oturumlar birikmesin
+  veriKlasoru();
+  fs.writeFileSync(YOL.uyarilar, JSON.stringify(son));
+  return "⚠ LİMİT UYARISI: " + satirlar.join(" ");
 }
 
 // ---------- Olaylar ----------
@@ -433,7 +489,7 @@ module.exports = {
   YOL, GENEL_AJANLAR, ESYALAR, AJAN_ARACLARI, DEPARTMAN_ARACLARI,
   jsonOku, ayarlariOku, ayarDenetle, ayarlariYaz,
   departmanlariOku, departmanDenetle, dolapListesi,
-  limitiOku, kararVer,
+  limitiOku, kararVer, ajanSiniri, limitUyarisi,
   kilitliCalistir, KILIT_ALINAMADI,
   olayYaz, olayYazKilitsiz, sonOlaylar, durumuCikar, aktifAjanSayisi,
   ekranMesajiYaz, ekranMesajlariniAl,

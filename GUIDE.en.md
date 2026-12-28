@@ -62,13 +62,19 @@ office screen, run a pilot. The room's look comes from the `gorunum` field; no c
 
 ## 4. Daily operation
 
-Read `DURUM.md` → read limit → split the work → tell the user in one line (how many
+Read `DURUM.md` → read limit → split the work (if you see
+a clearly better way or a problem, tell the user first and wait for their decision)
+→ tell the user in one line (how many
 agents, which departments) → brief each task with the template → check reports →
 tell the user **the result first**. Reports land in `raporlar/<department>/`.
-Limit DIKKAT (caution): tell the user, shrink waves. DUR (stop): start no agents,
-update `DURUM.md`, say when the limit resets. Two failures → `isci-sonnet`; if that
+When you receive `LİMİT UYARISI` (limit warning at 50%, caution, stop), tell the user in
+the first line of your next message; they may not be watching the office screen.
+Limit DIKKAT (caution): tell the user, run one agent at a time. DUR (stop): start no agents,
+update `DURUM.md`, say when the limit resets. One failure on
+Haiku → `isci-sonnet`; if that
 fails too, tell the user plainly. Unhappy user → fix `departman.json` together,
-regenerate, pilot again.
+regenerate, pilot again. When a job is done: update `DURUM.md`, then suggest `/clear`
+(or a new chat) with a ready first sentence; long chats eat the limit.
 
 ## 5. Troubleshooting
 
@@ -88,8 +94,10 @@ Say clearly what you did and couldn't do; never call unchecked work "working".
 ## 7. Updates
 
 The office screen shows a thin strip when a newer release exists on GitHub. The strip
-only informs; it never downloads, runs or installs anything. If the user asks how to
-update: `git pull`, then `npm run kur`, from the office folder. Do not run these
-yourself. To hide the strip: the "Sürüm güncellemelerini kontrol et" checkbox in the
+only informs; it never downloads, runs or installs anything. When the user
+asks you to update (never on your own), run from the office folder: `git status --short`
+(modified files listed → stop and ask; never discard changes), `git pull --ff-only`,
+`npm run kur`, `npm run departman`. Then briefly tell what is new from `YENILIKLER.md`,
+in the user's language, and ask them to reopen the office window and start a new chat. To hide the strip: the "Sürüm güncellemelerini kontrol et" checkbox in the
 Sınırlar tab, or `"guncellemeKontrolu": false` in `kurallar/ayarlar.json`. The check
 contacts GitHub at most once a day; nothing else is sent.

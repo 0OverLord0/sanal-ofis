@@ -49,11 +49,25 @@ tarayıcıya canlı gönderir. Yeni ajan başlatma isteği aynı kancada sınır
 denetlenir; sınır doluysa ya da DUR basılıysa istek reddedilir. Ofis yalnızca bu
 bilgisayardan açılır (127.0.0.1) ve limit harcamaz.
 
+Limit %50'yi, dikkat eşiğini (%70) ve dur eşiğini (%85) geçince sohbette bir kez
+uyarılırsınız; aynı anda çalışan ajan sayısı da sırayla en fazla 3
+(ekrandaki sayı daha küçükse o), 1 ve 0 olur.
+
+Claude'un yazım düzeni [i-have-adhd](https://github.com/ayghri/i-have-adhd)
+becerisidir (Ayoub Ghriss, MIT; `.claude/skills/i-have-adhd/`): kısa, önce
+yapılacak iş, numaralı adımlar. Her oturumda açıktır; o oturumda kapatmak için
+"adhd düzenini kapat" yazın.
+
 ## Güncelleme
 
 Ofis açılınca GitHub'daki son sürüme bakar; yeni sürüm varsa ekranın üstünde ince
 bir şerit çıkar. Şerit yalnızca haber verir, hiçbir şeyi indirmez ya da güncellemez.
-Güncellemek için `git pull`, ardından `npm run kur`. Kapatmak için şeritteki ×
+Güncellemek için ofis klasöründe Claude'a şunu yazın:
+
+> Repoyu güncelle, sonra REHBER.md'deki Güncelleme bölümünün adımlarını uygula.
+
+Ya da kendiniz `git pull`, `npm run kur`, `npm run departman` çalıştırın. Neler değişti:
+[`YENILIKLER.md`](YENILIKLER.md). Kapatmak için şeritteki ×
 düğmesine basın (o sürüm için bir daha çıkmaz) ya da Sınırlar sekmesindeki "Sürüm
 güncellemelerini kontrol et" kutusunu kaldırın; isterseniz `kurallar/ayarlar.json`
 içine `"guncellemeKontrolu": false` de yazabilirsiniz. Gizlilik: günde en çok bir kez
@@ -89,8 +103,10 @@ Pro/Max plan. Tests: `npm test` (Node's built-in test runner on `test/`).
 
 When the office opens it checks GitHub for the latest release at most once a day. If a
 newer version exists, a thin strip appears at the top of the screen. The strip only
-tells you; it does not download, run or install anything. To update, run `git pull`
-and then `npm run kur`. Close the strip with the × button (it won't come back for that
+tells you; it does not download, run or install anything. To update, tell Claude
+in the office folder: "Update the repo, then follow the Updates section of GUIDE.en.md."
+Or run `git pull`, `npm run kur` and
+`npm run departman` yourself. Close the strip with the × button (it won't come back for that
 version), or uncheck "Sürüm güncellemelerini kontrol et" in the Sınırlar tab, or set
 `"guncellemeKontrolu": false` in `kurallar/ayarlar.json`. Privacy: the office contacts
 GitHub at most once a day; GitHub sees your IP address, and no other data is sent.
